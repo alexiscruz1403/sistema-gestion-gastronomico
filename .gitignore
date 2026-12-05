@@ -1,0 +1,31 @@
+# Carpetas locales no versionadas
+docs/
+design/
+.claude/
+
+# Dependencias y builds
+node_modules/
+dist/
+.next/
+out/
+.turbo/
+coverage/
+apps/api/src/generated/
+*.tsbuildinfo
+next-env.d.ts
+
+# Entorno
+.env
+.env.*
+!.env.example
+
+# Logs y SO
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Tests
+playwright-report/
+test-results/
