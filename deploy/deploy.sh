@@ -1,26 +1,35 @@
 #!/usr/bin/env bash
-# Deploy en la VPS: lo ejecuta GitHub Actions por SSH (también se puede correr a mano).
+# Deploy en la VPS (lo ejecuta GitHub Actions por SSH después de actualizar el checkout).
+# Levanta la infraestructura compartida si hace falta, construye las imágenes, migra y reinicia.
 set -euo pipefail
 
-APP_DIR="${APP_DIR:-$HOME/apps/gastronomico}"
-cd "$APP_DIR"
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export PORTFOLIO_DIR="${PORTFOLIO_DIR:-$HOME/portfolio}"
+INFRA_ENV="$PORTFOLIO_DIR/infra/.env"
+cd "$REPO_DIR"
 
-echo "→ Actualizando código"
-git fetch --prune origin main
-git reset --hard origin/main
+infra() { docker compose -f deploy/infra/docker-compose.yml --env-file "$INFRA_ENV" "$@"; }
+app() { docker compose -f deploy/docker-compose.yml "$@"; }
 
-echo "→ Dependencias"
-corepack enable >/dev/null 2>&1 || true
-pnpm install --frozen-lockfile
+echo "→ Infraestructura compartida (Caddy + Postgres)"
+infra up -d --build --wait
 
-echo "→ Build"
-pnpm build
+echo "→ Base de datos del proyecto"
+bash deploy/infra/bootstrap-project-db.sh gastronomico_db gastronomico_app \
+  "$PORTFOLIO_DIR/gastronomico/api.env" DATABASE_URL
+
+echo "→ Build de imágenes"
+app --profile tools build
 
 echo "→ Migraciones"
-pnpm --filter @gastro/api db:deploy
+app run --rm migrate
 
-echo "→ Reinicio con PM2"
-pm2 startOrReload ecosystem.config.cjs --update-env
-pm2 save
+echo "→ API y web"
+app up -d --wait --remove-orphans api web
 
+echo "→ Caddy"
+install -m 644 deploy/caddy/gastronomico.caddy "$PORTFOLIO_DIR/infra/sites/gastronomico.caddy"
+docker exec portfolio-caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+
+docker image prune -f >/dev/null
 echo "✓ Deploy terminado: $(git rev-parse --short HEAD)"

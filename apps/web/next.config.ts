@@ -1,3 +1,4 @@
+import path from 'node:path';
 import type { NextConfig } from 'next';
 
 /**
@@ -8,6 +9,9 @@ const apiProxyTarget = process.env.API_PROXY_TARGET ?? 'http://localhost:4000';
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Build autocontenido para la imagen de Docker (incluye los paquetes del monorepo que usa)
+  output: 'standalone',
+  outputFileTracingRoot: path.resolve(process.cwd(), '../..'),
   poweredByHeader: false,
   async rewrites() {
     return [{ source: '/api/:path*', destination: `${apiProxyTarget}/api/:path*` }];

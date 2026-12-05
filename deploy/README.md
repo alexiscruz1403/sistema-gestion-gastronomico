@@ -1,78 +1,66 @@
 # Despliegue en la VPS
 
-Todo corre en una VPS compartida por los 3 proyectos del portfolio (SPEC §8.1.1):
-Caddy (HTTPS) → PM2 (`web:3000`, `api:4000`) → PostgreSQL en un contenedor Docker compartido.
+Todo corre en Docker en una VPS compartida por los proyectos del portfolio (Ubuntu 24.04, usuario `deploy`
+en el grupo `docker`, sin necesidad de `sudo`):
 
-## 1. Preparar la VPS (una sola vez, si no existe por otro proyecto)
-
-```bash
-# Como root: usuario sin root con SSH por clave
-adduser --disabled-password deploy && usermod -aG sudo,docker deploy
-# (copiar tu clave pública a /home/deploy/.ssh/authorized_keys y deshabilitar PasswordAuthentication)
-
-apt update && apt install -y ufw fail2ban git curl
-ufw allow 22 && ufw allow 80 && ufw allow 443 && ufw --force enable
-
-# Docker (solo para PostgreSQL)
-curl -fsSL https://get.docker.com | sh
-
-# Node 22 + pnpm (corepack) + PM2
-curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && apt install -y nodejs
-corepack enable && npm i -g pm2 && pm2 startup systemd -u deploy --hp /home/deploy
-
-# Caddy
-apt install -y debian-keyring debian-archive-keyring apt-transport-https
-curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
-curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/apt/sources.list.d/caddy-stable.list
-apt update && apt install -y caddy
+```
+                    ┌──────────── red Docker "portfolio" ─────────────┐
+internet ─ 80/443 ─ │ portfolio-caddy ─┬─ gastronomico-web:3000        │
+                    │                  └─ gastronomico-api:4000 ─┐     │
+                    │ portfolio-postgres:5432 ◄─────────────────┘     │
+                    └─────────────────────────────────────────────────┘
 ```
 
-## 2. PostgreSQL compartido
+| Pieza            | Archivo                                    | Qué es                                                                        |
+| ---------------- | ------------------------------------------ | ----------------------------------------------------------------------------- |
+| Infra compartida | `deploy/infra/docker-compose.yml`          | Caddy (con DNS de Cloudflare) y PostgreSQL 17.6, proyecto Compose `portfolio` |
+| Sitios           | `deploy/caddy/gastronomico.caddy`          | Bloque de Caddy del proyecto; el deploy lo copia a `~/portfolio/infra/sites/` |
+| Proyecto         | `deploy/docker-compose.yml` + `Dockerfile` | Imágenes `api`, `web` y `migrate`                                             |
 
-```bash
-mkdir -p ~/infra && cp deploy/infra/docker-compose.yml ~/infra/
-echo "POSTGRES_PASSWORD=<superusuario>" > ~/infra/.env && chmod 600 ~/infra/.env
-docker compose -f ~/infra/docker-compose.yml up -d
-docker exec -i portfolio-postgres psql -U postgres -v pw="'<contraseña-app>'" < deploy/infra/init-gastronomico.sql
-```
+## Archivos en la VPS (fuera de git, `chmod 600`)
 
-## 3. Proyecto
+| Archivo                            | Contenido                                                                               |
+| ---------------------------------- | --------------------------------------------------------------------------------------- |
+| `~/portfolio/secrets.env`          | `CLOUDFLARE_API_TOKEN`, `ACME_EMAIL` y credenciales de R2 (`BACKUP_BUCKET`, `AWS_*`)    |
+| `~/portfolio/infra/.env`           | `PORTFOLIO_DIR`, `POSTGRES_PASSWORD` (generada) y los dos de Cloudflare                 |
+| `~/portfolio/gastronomico/api.env` | Entorno de la API: `DATABASE_URL`, `JWT_ACCESS_SECRET` (generados), `CORS_ORIGIN`, etc. |
+
+## Primer despliegue
 
 ```bash
 git clone https://github.com/alexiscruz1403/sistema-gestion-gastronomico.git ~/apps/gastronomico
 cd ~/apps/gastronomico
-cp apps/api/.env.example apps/api/.env   # completar (ver abajo)
-bash deploy/deploy.sh
-pnpm --filter @gastro/api db:seed         # solo la primera vez (datos de demo)
+bash deploy/setup-vps.sh        # crea los .env y genera contraseñas/secretos sin mostrarlos
+bash deploy/deploy.sh           # infra + base del proyecto + build + migraciones + arranque
+docker compose -f deploy/docker-compose.yml run --rm migrate pnpm exec prisma db seed   # demo, una vez
 ```
 
-`apps/api/.env` en producción:
+Comprobar: `curl https://gastronomico.localcito.online/api/v1/health`.
+
+## Deploys siguientes (GitHub Actions)
+
+El job `deploy` de `.github/workflows/ci.yml` corre en cada push a `main` con CI verde: actualiza el checkout
+y ejecuta `deploy/deploy.sh`. En el repo de GitHub, environment `production`:
+
+- **Secret** `VPS_SSH_KEY`: clave privada dedicada a Actions (su pública en `~/.ssh/authorized_keys` de `deploy`).
+- **Variables**: `VPS_HOST`, `VPS_USER=deploy`, `VPS_SSH_FINGERPRINT` (huella ECDSA del host),
+  `PUBLIC_URL=https://gastronomico.localcito.online` y `DEPLOY_ENABLED=true`.
+
+## Backups
+
+`deploy/backup.sh`: `pg_dump` diario de `gastronomico_db` a R2 en `backups/gastronomico/`, retención de 7 días.
+Cron del usuario `deploy` (`crontab -e`):
 
 ```
-NODE_ENV=production
-PORT=4000
-DATABASE_URL=postgresql://gastronomico_app:<contraseña-app>@localhost:5432/gastronomico_db
-JWT_ACCESS_SECRET=<openssl rand -base64 48>
-CORS_ORIGIN=https://gastronomico.<tu-dominio>
-SWAGGER_ENABLED=true
-SEED_DEMO_PASSWORD=<contraseña de los usuarios demo>
+15 4 * * * bash $HOME/apps/gastronomico/deploy/backup.sh >> $HOME/logs/backup-gastronomico.log 2>&1
 ```
 
-Caddy: agregar el bloque de `deploy/Caddyfile.example` a `/etc/caddy/Caddyfile` y `sudo systemctl reload caddy`.
+Restaurar: descargar el `.dump` y `docker exec -i portfolio-postgres pg_restore -U postgres -d gastronomico_db --clean < archivo.dump`.
 
-## 4. CI/CD
+## Operación
 
-El job `deploy` de `.github/workflows/ci.yml` corre en cada push a `main` con CI verde. En GitHub:
-
-- **Secrets** (environment `production`): `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` (clave privada de un par dedicado al deploy), opcional `VPS_PORT`.
-- **Variables**: `DEPLOY_ENABLED=true`, `PUBLIC_URL=https://gastronomico.<tu-dominio>`.
-
-## 5. Backups
-
-`deploy/backup.sh` hace `pg_dump` diario a R2 (`backups/gastronomico/`, 7 días). Requiere aws CLI v2 y
-`~/.config/gastronomico/backup.env` (`chmod 600`) con `PG_CONTAINER=portfolio-postgres`, `R2_ACCOUNT_ID`,
-`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`. Cron:
-
-```
-15 4 * * * $HOME/apps/gastronomico/deploy/backup.sh >> $HOME/logs/backup-gastronomico.log 2>&1
+```bash
+docker compose -f deploy/docker-compose.yml logs -f api      # logs
+docker compose -f deploy/docker-compose.yml ps               # estado
+docker exec portfolio-caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
 ```

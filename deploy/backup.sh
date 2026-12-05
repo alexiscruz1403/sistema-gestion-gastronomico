@@ -1,32 +1,34 @@
 #!/usr/bin/env bash
-# Backup diario de gastronomico_db a Cloudflare R2 (backups/gastronomico/), retención 7 días.
-# Cron sugerido (usuario deploy):  15 4 * * * $HOME/apps/gastronomico/deploy/backup.sh >> $HOME/logs/backup-gastronomico.log 2>&1
-# Requiere: aws CLI v2 y ~/.config/gastronomico/backup.env con
-#   PG_CONTAINER, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET
+# Backup diario de gastronomico_db a Cloudflare R2 (backups/gastronomico/), retención de 7 días.
+# Solo usa Docker (aws CLI en contenedor). Credenciales en ~/portfolio/secrets.env:
+#   BACKUP_BUCKET, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_ENDPOINT
+# Cron del usuario deploy:
+#   15 4 * * * bash $HOME/apps/gastronomico/deploy/backup.sh >> $HOME/logs/backup-gastronomico.log 2>&1
 set -euo pipefail
 
-# shellcheck disable=SC1091
-source "${BACKUP_ENV:-$HOME/.config/gastronomico/backup.env}"
-
+SECRETS="${SECRETS:-$HOME/portfolio/secrets.env}"
 DB=gastronomico_db
-PREFIX="backups/gastronomico"
+PREFIX=backups/gastronomico
 RETENTION_DAYS=7
 STAMP="$(date -u +%Y-%m-%dT%H%M%SZ)"
-FILE="$(mktemp -t gastronomico-XXXXXX.dump)"
-trap 'rm -f "$FILE"' EXIT
+KEY="${PREFIX}/${DB}-${STAMP}.dump"
 
-export AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" AWS_DEFAULT_REGION=auto
-ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+bucket="$(grep -E '^BACKUP_BUCKET=' "$SECRETS" | cut -d= -f2-)"
+endpoint="$(grep -E '^AWS_ENDPOINT=' "$SECRETS" | cut -d= -f2-)"
+aws() {
+  docker run --rm -i --env-file <(grep -E '^AWS_(ACCESS_KEY_ID|SECRET_ACCESS_KEY)=' "$SECRETS") \
+    -e AWS_DEFAULT_REGION=auto amazon/aws-cli:2.27.0 --endpoint-url "$endpoint" "$@"
+}
 
-docker exec "$PG_CONTAINER" pg_dump -U postgres -d "$DB" --format=custom --no-owner > "$FILE"
-aws s3 cp "$FILE" "s3://${R2_BUCKET}/${PREFIX}/${DB}-${STAMP}.dump" --endpoint-url "$ENDPOINT" --only-show-errors
-echo "✓ Backup subido: ${PREFIX}/${DB}-${STAMP}.dump"
+docker exec portfolio-postgres pg_dump -U postgres -d "$DB" --format=custom --no-owner \
+  | aws s3 cp - "s3://${bucket}/${KEY}" --only-show-errors
+echo "$(date -u +%FT%TZ) ✓ ${KEY}"
 
-CUTOFF="$(date -u -d "-${RETENTION_DAYS} days" +%Y-%m-%dT%H%M%SZ)"
-aws s3 ls "s3://${R2_BUCKET}/${PREFIX}/" --endpoint-url "$ENDPOINT" | awk '{print $4}' | while read -r key; do
-  stamp="${key#${DB}-}"; stamp="${stamp%.dump}"
-  if [[ -n "$stamp" && "$stamp" < "$CUTOFF" ]]; then
-    aws s3 rm "s3://${R2_BUCKET}/${PREFIX}/${key}" --endpoint-url "$ENDPOINT" --only-show-errors
-    echo "  borrado (> ${RETENTION_DAYS} días): ${key}"
+cutoff="$(date -u -d "-${RETENTION_DAYS} days" +%Y-%m-%dT%H%M%SZ)"
+aws s3 ls "s3://${bucket}/${PREFIX}/" | awk '{print $4}' | while read -r name; do
+  stamp="${name#"${DB}-"}"; stamp="${stamp%.dump}"
+  if [[ -n "$stamp" && "$stamp" < "$cutoff" ]]; then
+    aws s3 rm "s3://${bucket}/${PREFIX}/${name}" --only-show-errors
+    echo "  borrado (más de ${RETENTION_DAYS} días): ${name}"
   fi
 done

@@ -16,7 +16,8 @@ apps/
 packages/
   shared/     Enums, esquemas Zod, máquina de estados del pedido, rutas por rol
   config/     tsconfig y ESLint compartidos
-deploy/       Scripts de deploy y backup, Caddyfile, Postgres compartido de la VPS
+deploy/       Docker Compose de la VPS (Caddy + Postgres compartidos), deploy y backup
+Dockerfile    Imágenes de producción: api, migrate y web
 ```
 
 ## Cómo correrlo
@@ -72,4 +73,4 @@ Todos usan la contraseña definida en `SEED_DEMO_PASSWORD` (por defecto `demo-al
 
 ## Despliegue
 
-VPS compartida con Caddy + PM2 + PostgreSQL en Docker; CI/CD con GitHub Actions. Ver [deploy/README.md](deploy/README.md).
+Todo en Docker en una VPS compartida: Caddy y PostgreSQL comunes al portfolio, API y web del proyecto; CI/CD con GitHub Actions. Ver [deploy/README.md](deploy/README.md).
