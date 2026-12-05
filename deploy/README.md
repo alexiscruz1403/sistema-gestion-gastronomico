@@ -13,7 +13,7 @@ internet ─ 80/443 ─ │ portfolio-caddy ─┬─ gastronomico-web:3000     
 
 | Pieza            | Archivo                                    | Qué es                                                                        |
 | ---------------- | ------------------------------------------ | ----------------------------------------------------------------------------- |
-| Infra compartida | `deploy/infra/docker-compose.yml`          | Caddy (HTTPS automático) y PostgreSQL 17.6 , proyecto Compose `portfolio`     |
+| Infra compartida | `deploy/infra/docker-compose.yml`          | Caddy (HTTPS automático) y PostgreSQL 17.6, proyecto Compose `portfolio`      |
 | Sitios           | `deploy/caddy/gastronomico.caddy`          | Bloque de Caddy del proyecto; el deploy lo copia a `~/portfolio/infra/sites/` |
 | Proyecto         | `deploy/docker-compose.yml` + `Dockerfile` | Imágenes `api`, `web` y `migrate`                                             |
 
