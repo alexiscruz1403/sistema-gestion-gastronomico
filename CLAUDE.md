@@ -4,8 +4,8 @@ Contexto completo en `docs/SPEC.md` (local, no versionado). Diseño de pantallas
 
 ## Comandos
 
-- `pnpm dev` — shared (watch) + API (:4000) + web (:3000)
-- `pnpm test` — unitarios · `pnpm test:e2e` — e2e de API contra `gastronomico_test`
+- `pnpm dev`: shared (watch) + API (:4000) + web (:3000)
+- `pnpm test`: unitarios · `pnpm test:e2e`: e2e de API contra `gastronomico_test`
 - `pnpm lint` · `pnpm typecheck` · `pnpm build`
 - `pnpm db:up` · `pnpm db:migrate` · `pnpm db:seed`
 

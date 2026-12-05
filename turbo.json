@@ -1,6 +1,18 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "stream",
+  "globalEnv": ["NODE_ENV", "NEXT_PUBLIC_RESTAURANT_NAME", "API_PROXY_TARGET"],
+  "globalPassThroughEnv": [
+    "DATABASE_URL",
+    "DATABASE_URL_TEST",
+    "JWT_ACCESS_SECRET",
+    "JWT_ACCESS_TTL_SECONDS",
+    "REFRESH_TOKEN_TTL_DAYS",
+    "CORS_ORIGIN",
+    "SWAGGER_ENABLED",
+    "PORT",
+    "SEED_DEMO_PASSWORD"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],

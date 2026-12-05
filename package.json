@@ -27,7 +27,7 @@
     "typescript": "6.0.3"
   },
   "lint-staged": {
-    "*.{ts,tsx,js,mjs,cjs,json,md,css,yml,yaml}": "prettier --write"
+    "*.{ts,tsx,js,mjs,cjs,json,md,css,yml,yaml}": "node node_modules/prettier/bin/prettier.cjs --write"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

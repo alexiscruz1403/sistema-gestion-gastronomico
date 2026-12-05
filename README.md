@@ -5,7 +5,7 @@ pantalla de cocina en tiempo real y pantalla de pedidos listos. Proyecto de port
 
 **Stack:** Next.js (App Router) · NestJS · PostgreSQL + Prisma · TypeScript estricto · pnpm + Turborepo.
 
-> Estado: **Etapa 0 — Fundaciones** (monorepo, base de datos, auth con roles y panel del personal).
+> Estado: **Etapa 0: Fundaciones** (monorepo, base de datos, auth con roles y panel del personal).
 
 ## Estructura
 
