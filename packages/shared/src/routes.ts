@@ -1,0 +1,52 @@
+import { Role } from './enums';
+
+/** Pantalla en la que aterriza cada rol después del login. */
+export const ROLE_HOME: Record<Role, string> = {
+  ADMIN: '/admin',
+  CASHIER: '/caja',
+  WAITER: '/salon',
+  COOK: '/cocina',
+};
+
+export interface StaffRoute {
+  href: string;
+  label: string;
+  roles: readonly Role[];
+}
+
+/** Secciones del panel del personal y quién puede verlas (SPEC §5.2). */
+export const STAFF_ROUTES: readonly StaffRoute[] = [
+  { href: '/admin', label: 'Resumen', roles: [Role.ADMIN] },
+  { href: '/caja', label: 'Caja', roles: [Role.ADMIN, Role.CASHIER] },
+  { href: '/salon', label: 'Salón', roles: [Role.ADMIN, Role.WAITER, Role.CASHIER] },
+  { href: '/cocina', label: 'Cocina', roles: [Role.ADMIN, Role.COOK] },
+  {
+    href: '/pedidos',
+    label: 'Pedidos',
+    roles: [Role.ADMIN, Role.WAITER, Role.CASHIER, Role.COOK],
+  },
+];
+
+/** Rutas del panel accesibles por cualquier usuario logueado. */
+const ANY_STAFF_PREFIXES = ['/cuenta'];
+
+function matches(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function isStaffPath(pathname: string): boolean {
+  return (
+    STAFF_ROUTES.some((r) => matches(pathname, r.href)) ||
+    ANY_STAFF_PREFIXES.some((p) => matches(pathname, p))
+  );
+}
+
+export function canAccessRoute(role: Role, pathname: string): boolean {
+  if (ANY_STAFF_PREFIXES.some((p) => matches(pathname, p))) return true;
+  const route = STAFF_ROUTES.find((r) => matches(pathname, r.href));
+  return route ? route.roles.includes(role) : false;
+}
+
+export function navForRole(role: Role): StaffRoute[] {
+  return STAFF_ROUTES.filter((r) => r.roles.includes(role));
+}
