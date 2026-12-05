@@ -1,0 +1,34 @@
+# PostgreSQL para desarrollo. Misma versión de imagen que en la VPS.
+# El script de init va inline (configs) para no depender de compartir carpetas con Docker Desktop.
+name: gastronomico
+
+services:
+  postgres:
+    image: postgres:17.6
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gastronomico
+      POSTGRES_PASSWORD: gastronomico
+      POSTGRES_DB: postgres
+    ports:
+      - '127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    configs:
+      - source: create-dbs
+        target: /docker-entrypoint-initdb.d/01-create-dbs.sql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U gastronomico -d gastronomico_dev']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+configs:
+  create-dbs:
+    content: |
+      -- Se ejecuta solo la primera vez que se crea el volumen.
+      CREATE DATABASE gastronomico_dev;
+      CREATE DATABASE gastronomico_test;
+
+volumes:
+  pgdata:

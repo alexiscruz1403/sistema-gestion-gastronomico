@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Lint, typecheck, tests y build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_USER: gastronomico
+          POSTGRES_PASSWORD: gastronomico
+          POSTGRES_DB: gastronomico_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U gastronomico -d gastronomico_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://gastronomico:gastronomico@localhost:5432/gastronomico_test
+      DATABASE_URL_TEST: postgresql://gastronomico:gastronomico@localhost:5432/gastronomico_test
+      JWT_ACCESS_SECRET: ci-secret-solo-para-tests-con-32-caracteres-o-mas
+      TURBO_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+        env:
+          NODE_ENV: test
+      - run: pnpm test:e2e
+        env:
+          NODE_ENV: test
+      - run: pnpm build
+
+  deploy:
+    name: Deploy a la VPS
+    needs: ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - name: Deploy por SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: bash ~/apps/gastronomico/deploy/deploy.sh
+      - name: Healthcheck
+        run: |
+          for i in $(seq 1 20); do
+            curl -fsS "${{ vars.PUBLIC_URL }}/api/v1/health" && exit 0
+            sleep 3
+          done
+          exit 1

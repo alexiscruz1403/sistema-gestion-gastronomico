@@ -1,0 +1,121 @@
+@import 'tailwindcss';
+
+/*
+ * Mise · tokens de diseño (portados de design/mise/mise.css).
+ * Neutros cálidos, un solo acento tomate. Mise sigue el modo del sistema;
+ * data-theme="light" | "dark" en <html> fuerza uno (base del futuro selector de modo).
+ */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f7f6f4, #0f0f0f);
+  --panel: light-dark(#ffffff, #181818);
+  --sunk: light-dark(#efeeec, #141414);
+  --raise: light-dark(#ffffff, #202020);
+  --ink: light-dark(#111110, #eeeeec);
+  --mute: light-dark(#63635e, #a1a09a);
+  --faint: light-dark(#8d8d86, #77766f);
+  --line: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.09));
+  --line2: light-dark(rgba(0, 0, 0, 0.14), rgba(255, 255, 255, 0.16));
+  --acc: light-dark(#d13415, #ff6a45);
+  --acc-soft: light-dark(#fdeee9, #2c1712);
+  --on-acc: #fff;
+  --ok: light-dark(#18794e, #3dd68c);
+  --warn: light-dark(#ad5700, #ffb224);
+  --info: light-dark(#0b68cb, #70b8ff);
+  --bad: light-dark(#ce2c31, #ff6369);
+  --shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.05);
+  --shadow-lg: 0 0 0 1px var(--line), 0 8px 24px rgba(0, 0, 0, 0.1), 0 24px 60px rgba(0, 0, 0, 0.1);
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+@theme inline {
+  /* Mise */
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-sunk: var(--sunk);
+  --color-raise: var(--raise);
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-line2: var(--line2);
+  --color-acc: var(--acc);
+  --color-acc-soft: var(--acc-soft);
+  --color-on-acc: var(--on-acc);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-info: var(--info);
+  --color-bad: var(--bad);
+
+  /* Alias con los nombres de shadcn/ui, para que sus componentes hereden Mise */
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --color-card: var(--panel);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--raise);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--acc);
+  --color-primary-foreground: var(--on-acc);
+  --color-secondary: var(--sunk);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--sunk);
+  --color-muted-foreground: var(--mute);
+  --color-accent: var(--sunk);
+  --color-accent-foreground: var(--ink);
+  --color-destructive: var(--bad);
+  --color-border: var(--line);
+  --color-input: var(--line2);
+  --color-ring: var(--acc);
+
+  --font-sans: var(--font-geist-sans), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+
+  --shadow-mise: var(--shadow);
+  --shadow-mise-lg: var(--shadow-lg);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-io: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--line);
+    min-width: 0;
+  }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.55;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--acc) 25%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 2px;
+  }
+  h1,
+  h2,
+  h3 {
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+}
