@@ -1,5 +1,6 @@
 # Infraestructura compartida por los proyectos del portfolio en la VPS (proyecto Compose "portfolio").
-# - caddy: único reverse proxy (80/443), HTTPS con el challenge DNS de Cloudflare.
+# - caddy: único reverse proxy (80/443), HTTPS automático (HTTP-01); el plugin de
+#   Cloudflare queda disponible para sitios que necesiten el challenge DNS (token opcional).
 #   Cada proyecto deja su bloque en ${PORTFOLIO_DIR}/infra/sites/<proyecto>.caddy.
 # - postgres: una base y un usuario por proyecto; puerto solo en localhost.
 # Variables en ${PORTFOLIO_DIR}/infra/.env (ver deploy/README.md).
@@ -14,7 +15,7 @@ services:
     mem_limit: 256m
     ports: ['80:80', '443:443', '443:443/udp']
     environment:
-      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:?falta CLOUDFLARE_API_TOKEN}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
       ACME_EMAIL: ${ACME_EMAIL:?falta ACME_EMAIL}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Preparación inicial (idempotente) de la VPS para gastronómico. Corre como el usuario deploy,
 # sin sudo: solo necesita Docker. Genera las contraseñas y secretos sin mostrarlos.
-# Requiere ~/portfolio/secrets.env con CLOUDFLARE_API_TOKEN y ACME_EMAIL.
+# Requiere ~/portfolio/secrets.env con ACME_EMAIL (CLOUDFLARE_API_TOKEN opcional).
 set -euo pipefail
 umask 077
 

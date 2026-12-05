@@ -13,17 +13,17 @@ internet ─ 80/443 ─ │ portfolio-caddy ─┬─ gastronomico-web:3000     
 
 | Pieza            | Archivo                                    | Qué es                                                                        |
 | ---------------- | ------------------------------------------ | ----------------------------------------------------------------------------- |
-| Infra compartida | `deploy/infra/docker-compose.yml`          | Caddy (con DNS de Cloudflare) y PostgreSQL 17.6, proyecto Compose `portfolio` |
+| Infra compartida | `deploy/infra/docker-compose.yml`          | Caddy (HTTPS automático) y PostgreSQL 17.6 , proyecto Compose `portfolio`     |
 | Sitios           | `deploy/caddy/gastronomico.caddy`          | Bloque de Caddy del proyecto; el deploy lo copia a `~/portfolio/infra/sites/` |
 | Proyecto         | `deploy/docker-compose.yml` + `Dockerfile` | Imágenes `api`, `web` y `migrate`                                             |
 
 ## Archivos en la VPS (fuera de git, `chmod 600`)
 
-| Archivo                            | Contenido                                                                               |
-| ---------------------------------- | --------------------------------------------------------------------------------------- |
-| `~/portfolio/secrets.env`          | `CLOUDFLARE_API_TOKEN`, `ACME_EMAIL` y credenciales de R2 (`BACKUP_BUCKET`, `AWS_*`)    |
-| `~/portfolio/infra/.env`           | `PORTFOLIO_DIR`, `POSTGRES_PASSWORD` (generada) y los dos de Cloudflare                 |
-| `~/portfolio/gastronomico/api.env` | Entorno de la API: `DATABASE_URL`, `JWT_ACCESS_SECRET` (generados), `CORS_ORIGIN`, etc. |
+| Archivo                            | Contenido                                                                                       |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `~/portfolio/secrets.env`          | `ACME_EMAIL`, `CLOUDFLARE_API_TOKEN` (opcional) y credenciales de R2 (`BACKUP_BUCKET`, `AWS_*`) |
+| `~/portfolio/infra/.env`           | `PORTFOLIO_DIR`, `POSTGRES_PASSWORD` (generada) y los dos anteriores                            |
+| `~/portfolio/gastronomico/api.env` | Entorno de la API: `DATABASE_URL`, `JWT_ACCESS_SECRET` (generados), `CORS_ORIGIN`, etc.         |
 
 ## Primer despliegue
 
@@ -32,8 +32,11 @@ git clone https://github.com/alexiscruz1403/sistema-gestion-gastronomico.git ~/a
 cd ~/apps/gastronomico
 bash deploy/setup-vps.sh        # crea los .env y genera contraseñas/secretos sin mostrarlos
 bash deploy/deploy.sh           # infra + base del proyecto + build + migraciones + arranque
-docker compose -f deploy/docker-compose.yml run --rm migrate pnpm exec prisma db seed   # demo, una vez
+bash deploy/app.sh run --rm migrate pnpm exec prisma db seed   # demo, una vez
 ```
+
+El DNS de `gastronomico.localcito.online` apunta directo a la VPS (sin proxy de Cloudflare), así que Caddy
+obtiene el certificado por HTTP-01.
 
 Comprobar: `curl https://gastronomico.localcito.online/api/v1/health`.
 
@@ -59,8 +62,10 @@ Restaurar: descargar el `.dump` y `docker exec -i portfolio-postgres pg_restore 
 
 ## Operación
 
+`deploy/app.sh` es `docker compose` del proyecto con `PORTFOLIO_DIR` ya definido.
+
 ```bash
-docker compose -f deploy/docker-compose.yml logs -f api      # logs
-docker compose -f deploy/docker-compose.yml ps               # estado
+bash deploy/app.sh logs -f api      # logs
+bash deploy/app.sh ps               # estado
 docker exec portfolio-caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
 ```

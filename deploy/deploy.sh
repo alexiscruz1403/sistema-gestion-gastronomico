@@ -9,7 +9,7 @@ INFRA_ENV="$PORTFOLIO_DIR/infra/.env"
 cd "$REPO_DIR"
 
 infra() { docker compose -f deploy/infra/docker-compose.yml --env-file "$INFRA_ENV" "$@"; }
-app() { docker compose -f deploy/docker-compose.yml "$@"; }
+app() { bash deploy/app.sh "$@"; }
 
 echo "→ Infraestructura compartida (Caddy + Postgres)"
 infra up -d --build --wait
