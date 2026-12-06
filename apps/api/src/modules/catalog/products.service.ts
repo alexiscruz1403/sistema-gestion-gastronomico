@@ -1,0 +1,273 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  type Product,
+  type ProductQuery,
+  type ProductSummary,
+  type Variant,
+  fromCents,
+  fromPriceCents,
+} from '@gastro/shared';
+import { money } from '../../common/money';
+import { type Prisma } from '../../generated/prisma/client';
+import { PrismaService } from '../../prisma/prisma.service';
+import { CategoriesService } from './categories.service';
+import {
+  type ProductDto,
+  type ProductUpdateDto,
+  type VariantDto,
+  type VariantUpdateDto,
+} from './dto/catalog.dto';
+import { planVariantSync } from './variant-sync';
+
+const productInclude = {
+  variants: { where: { isActive: true }, orderBy: { sortOrder: 'asc' } },
+  modifierGroups: {
+    orderBy: { sortOrder: 'asc' },
+    include: { group: { select: { id: true, name: true } } },
+  },
+} satisfies Prisma.ProductInclude;
+
+type ProductRow = Prisma.ProductGetPayload<{ include: typeof productInclude }>;
+type Tx = Prisma.TransactionClient;
+
+function toVariant(v: ProductRow['variants'][number]): Variant {
+  return {
+    id: v.id,
+    name: v.name,
+    price: money(v.price),
+    isDefault: v.isDefault,
+    sortOrder: v.sortOrder,
+  };
+}
+
+function toSummary(p: ProductRow): ProductSummary {
+  const variants = p.variants.map(toVariant);
+  return {
+    id: p.id,
+    categoryId: p.categoryId,
+    name: p.name,
+    description: p.description,
+    basePrice: money(p.basePrice),
+    imageUrl: p.imageUrl,
+    prepTimeMinutes: p.prepTimeMinutes,
+    sortOrder: p.sortOrder,
+    isAvailable: p.isAvailable,
+    variantCount: variants.length,
+    fromPrice: fromCents(fromPriceCents({ basePrice: money(p.basePrice), variants })),
+    modifierGroups: p.modifierGroups.map((m) => m.group),
+  };
+}
+
+function toProduct(p: ProductRow): Product {
+  return {
+    id: p.id,
+    categoryId: p.categoryId,
+    name: p.name,
+    description: p.description,
+    basePrice: money(p.basePrice),
+    imageUrl: p.imageUrl,
+    prepTimeMinutes: p.prepTimeMinutes,
+    sortOrder: p.sortOrder,
+    isAvailable: p.isAvailable,
+    variants: p.variants.map(toVariant),
+    modifierGroupIds: p.modifierGroups.map((m) => m.groupId),
+  };
+}
+
+@Injectable()
+export class ProductsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly categories: CategoriesService,
+  ) {}
+
+  async list(restaurantId: string, query: ProductQuery): Promise<ProductSummary[]> {
+    const rows = await this.prisma.product.findMany({
+      where: {
+        restaurantId,
+        isActive: true,
+        categoryId: query.categoryId,
+        isAvailable: query.available === undefined ? undefined : query.available === 'true',
+        name: query.q ? { contains: query.q, mode: 'insensitive' } : undefined,
+      },
+      orderBy: [{ category: { sortOrder: 'asc' } }, { sortOrder: 'asc' }, { name: 'asc' }],
+      include: productInclude,
+    });
+    return rows.map(toSummary);
+  }
+
+  async get(restaurantId: string, id: string): Promise<Product> {
+    return toProduct(await this.find(this.prisma, restaurantId, id));
+  }
+
+  async create(restaurantId: string, dto: ProductDto): Promise<Product> {
+    await this.categories.assertOwned(restaurantId, dto.categoryId);
+    await this.assertGroupsOwned(restaurantId, dto.modifierGroupIds);
+    const last = await this.prisma.product.aggregate({
+      where: { categoryId: dto.categoryId },
+      _max: { sortOrder: true },
+    });
+    const { variants, modifierGroupIds, ...data } = dto;
+    const created = await this.prisma.product.create({
+      data: {
+        ...data,
+        restaurantId,
+        sortOrder: (last._max.sortOrder ?? -1) + 1,
+        variants: {
+          create: variants.map(({ id: _id, ...v }, sortOrder) => ({ ...v, sortOrder })),
+        },
+        modifierGroups: {
+          create: modifierGroupIds.map((groupId, sortOrder) => ({ groupId, sortOrder })),
+        },
+      },
+    });
+    return this.get(restaurantId, created.id);
+  }
+
+  async update(restaurantId: string, id: string, dto: ProductUpdateDto): Promise<Product> {
+    await this.find(this.prisma, restaurantId, id);
+    if (dto.categoryId) await this.categories.assertOwned(restaurantId, dto.categoryId);
+    if (dto.modifierGroupIds) await this.assertGroupsOwned(restaurantId, dto.modifierGroupIds);
+    const { variants, modifierGroupIds, ...data } = dto;
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.product.update({ where: { id }, data });
+      if (variants) {
+        const existing = await tx.productVariant.findMany({
+          where: { productId: id, isActive: true },
+          select: { id: true },
+        });
+        const plan = planVariantSync(
+          existing.map((v) => v.id),
+          variants,
+        );
+        if (plan.deactivate.length > 0) {
+          await tx.productVariant.updateMany({
+            where: { id: { in: plan.deactivate } },
+            data: { isActive: false, isDefault: false },
+          });
+        }
+        for (const { id: variantId, ...v } of plan.update) {
+          await tx.productVariant.update({ where: { id: variantId }, data: v });
+        }
+        if (plan.create.length > 0) {
+          await tx.productVariant.createMany({
+            data: plan.create.map((v) => ({ ...v, productId: id })),
+          });
+        }
+      }
+      if (modifierGroupIds) {
+        await tx.productModifierGroup.deleteMany({ where: { productId: id } });
+        await tx.productModifierGroup.createMany({
+          data: modifierGroupIds.map((groupId, sortOrder) => ({
+            productId: id,
+            groupId,
+            sortOrder,
+          })),
+        });
+      }
+    });
+    return this.get(restaurantId, id);
+  }
+
+  /** Borrado lógico: los pedidos viejos lo siguen mostrando con su nombre y precio. */
+  async remove(restaurantId: string, id: string): Promise<void> {
+    await this.find(this.prisma, restaurantId, id);
+    await this.prisma.product.update({ where: { id }, data: { isActive: false } });
+  }
+
+  async setAvailability(restaurantId: string, id: string, isAvailable: boolean): Promise<Product> {
+    await this.find(this.prisma, restaurantId, id);
+    await this.prisma.product.update({ where: { id }, data: { isAvailable } });
+    return this.get(restaurantId, id);
+  }
+
+  // ── Variantes sueltas ──────────────────────────────────────────────────
+
+  async addVariant(restaurantId: string, productId: string, dto: VariantDto): Promise<Product> {
+    const product = await this.find(this.prisma, restaurantId, productId);
+    const isFirst = product.variants.length === 0;
+    await this.prisma.$transaction(async (tx) => {
+      const makeDefault = isFirst || dto.isDefault;
+      if (makeDefault) await this.clearDefault(tx, productId);
+      await tx.productVariant.create({
+        data: {
+          productId,
+          name: dto.name,
+          price: dto.price,
+          isDefault: makeDefault,
+          sortOrder: product.variants.length,
+        },
+      });
+    });
+    return this.get(restaurantId, productId);
+  }
+
+  async updateVariant(
+    restaurantId: string,
+    variantId: string,
+    dto: VariantUpdateDto,
+  ): Promise<Product> {
+    const variant = await this.findVariant(restaurantId, variantId);
+    if (dto.isDefault === false && variant.isDefault) {
+      throw new BadRequestException('Elegí otra variante por defecto antes de quitar esta.');
+    }
+    await this.prisma.$transaction(async (tx) => {
+      if (dto.isDefault) await this.clearDefault(tx, variant.productId);
+      await tx.productVariant.update({ where: { id: variantId }, data: dto });
+    });
+    return this.get(restaurantId, variant.productId);
+  }
+
+  async removeVariant(restaurantId: string, variantId: string): Promise<Product> {
+    const variant = await this.findVariant(restaurantId, variantId);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.productVariant.update({
+        where: { id: variantId },
+        data: { isActive: false, isDefault: false },
+      });
+      if (variant.isDefault) {
+        const next = await tx.productVariant.findFirst({
+          where: { productId: variant.productId, isActive: true },
+          orderBy: { sortOrder: 'asc' },
+        });
+        if (next)
+          await tx.productVariant.update({ where: { id: next.id }, data: { isDefault: true } });
+      }
+    });
+    return this.get(restaurantId, variant.productId);
+  }
+
+  // ── Ayudas ─────────────────────────────────────────────────────────────
+
+  private async find(db: Tx, restaurantId: string, id: string): Promise<ProductRow> {
+    const found = await db.product.findFirst({
+      where: { id, restaurantId, isActive: true },
+      include: productInclude,
+    });
+    if (!found) throw new NotFoundException('Producto inexistente.');
+    return found;
+  }
+
+  private async findVariant(restaurantId: string, id: string) {
+    const found = await this.prisma.productVariant.findFirst({
+      where: { id, isActive: true, product: { restaurantId, isActive: true } },
+    });
+    if (!found) throw new NotFoundException('Variante inexistente.');
+    return found;
+  }
+
+  private async clearDefault(tx: Tx, productId: string): Promise<void> {
+    await tx.productVariant.updateMany({ where: { productId }, data: { isDefault: false } });
+  }
+
+  private async assertGroupsOwned(restaurantId: string, ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    const unique = new Set(ids);
+    if (unique.size !== ids.length) throw new BadRequestException('Hay grupos repetidos.');
+    const count = await this.prisma.modifierGroup.count({
+      where: { restaurantId, id: { in: ids } },
+    });
+    if (count !== unique.size) throw new NotFoundException('Grupo de adicionales inexistente.');
+  }
+}

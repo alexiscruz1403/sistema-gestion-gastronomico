@@ -91,17 +91,19 @@ enum PaymentMethod {
 // ── Organización y usuarios ──────────────────────────────────────────────
 
 model Restaurant {
-  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name                String   @db.VarChar(120)
-  slug                String   @unique @db.VarChar(80)
-  logoUrl             String?  @map("logo_url")
-  phone               String?  @db.VarChar(30)
-  email               String?  @db.VarChar(160)
-  currency            String   @default("ARS") @db.Char(3)
-  timezone            String   @default("America/Argentina/Buenos_Aires") @db.VarChar(60)
-  autoConfirmQrOrders Boolean  @default(false) @map("auto_confirm_qr_orders")
-  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                    String   @db.VarChar(120)
+  slug                    String   @unique @db.VarChar(80)
+  logoUrl                 String?  @map("logo_url")
+  phone                   String?  @db.VarChar(30)
+  email                   String?  @db.VarChar(160)
+  currency                String   @default("ARS") @db.Char(3)
+  timezone                String   @default("America/Argentina/Buenos_Aires") @db.VarChar(60)
+  autoConfirmQrOrders     Boolean  @default(false) @map("auto_confirm_qr_orders")
+  /// RF-MNU-02: la carta oculta los productos no disponibles en vez de mostrarlos deshabilitados.
+  hideUnavailableProducts Boolean  @default(false) @map("hide_unavailable_products")
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   branches       Branch[]
   users          User[]
@@ -151,14 +153,14 @@ model User {
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  restaurant      Restaurant           @relation(fields: [restaurantId], references: [id])
-  branches        UserBranch[]
-  refreshTokens   RefreshToken[]
-  assignedTables  Table[]              @relation("TableWaiter")
-  tableSessions   TableSession[]       @relation("SessionWaiter")
-  waitedOrders    Order[]              @relation("OrderWaiter")
-  createdOrders   Order[]              @relation("OrderCreatedBy")
-  statusChanges   OrderStatusHistory[]
+  restaurant     Restaurant           @relation(fields: [restaurantId], references: [id])
+  branches       UserBranch[]
+  refreshTokens  RefreshToken[]
+  assignedTables Table[]              @relation("TableWaiter")
+  tableSessions  TableSession[]       @relation("SessionWaiter")
+  waitedOrders   Order[]              @relation("OrderWaiter")
+  createdOrders  Order[]              @relation("OrderCreatedBy")
+  statusChanges  OrderStatusHistory[]
 
   @@map("users")
 }
