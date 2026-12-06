@@ -1,12 +1,14 @@
 import type { Metadata } from 'next';
-import { Placeholder } from '../placeholder';
+import { Suspense } from 'react';
+import { Loading } from '@/components/ui/states';
+import { Cashier } from './cashier';
 
 export const metadata: Metadata = { title: 'Caja' };
 
 export default function Page() {
   return (
-    <Placeholder title="Caja" stage={2}>
-      Pedidos pendientes para confirmar, pedidos de mostrador y entregas por número y código.
-    </Placeholder>
+    <Suspense fallback={<Loading />}>
+      <Cashier />
+    </Suspense>
   );
 }
