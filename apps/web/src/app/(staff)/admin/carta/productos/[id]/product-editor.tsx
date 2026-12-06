@@ -9,10 +9,10 @@ import {
   modifierRuleLabel,
   productInputSchema,
 } from '@gastro/shared';
-import { ArrowLeft, Check, Loader2, Plus, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Check, History, Loader2, Plus, Trash2, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { Thumb } from '@/components/menu/thumb';
@@ -27,6 +27,7 @@ import {
 import { FieldError } from '@/components/ui/field-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { MoneyInput } from '@/components/ui/money-input';
 import { ErrorBanner, Loading, errorMessage } from '@/components/ui/states';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
@@ -38,6 +39,7 @@ import {
   useSaveProduct,
 } from '@/lib/catalog';
 import { formatMoney } from '@/lib/format';
+import { productDraft } from '@/lib/product-draft';
 import { deleteImage } from '@/lib/upload';
 import { cn } from '@/lib/utils';
 import { ImageField } from './image-field';
@@ -112,6 +114,33 @@ function Form({
   });
   const variants = useFieldArray({ control, name: 'variants', keyName: 'key' });
   const values = useWatch({ control });
+  const draftId = product?.id ?? null;
+  // Si se salió del editor con cambios sin guardar (por ejemplo, a crear un grupo), se recuperan.
+  // Form solo se monta en el cliente (espera las queries), así que puede leer sessionStorage.
+  const [restored, setRestored] = useState(() => productDraft.for(draftId) !== null);
+  const restoring = useRef(true);
+
+  useEffect(() => {
+    const draft = productDraft.for(draftId);
+    if (draft) reset({ ...defaults, ...draft.values } as FormValues, { keepDefaultValues: true });
+  }, [draftId, defaults, reset]);
+
+  // Mientras haya cambios sin guardar, quedan en el borrador de la pestaña.
+  useEffect(() => {
+    // El primer render todavía muestra los valores de antes de recuperar el borrador.
+    if (restoring.current) {
+      restoring.current = false;
+      return;
+    }
+    if (isDirty) productDraft.save(draftId, values as Partial<FormValues>);
+    else if (productDraft.for(draftId)) productDraft.clear();
+  }, [values, isDirty, draftId]);
+
+  const discardDraft = () => {
+    productDraft.clear();
+    reset(defaults);
+    setRestored(false);
+  };
   const hasVariants = variants.fields.length > 0;
   const selectedGroups = (values.modifierGroupIds ?? []).flatMap((gid) => {
     const g = groups.find((x) => x.id === gid);
@@ -127,6 +156,8 @@ function Form({
       { ...body, id: product?.id },
       {
         onSuccess: (saved) => {
+          productDraft.clear();
+          setRestored(false);
           if (oldImage && oldImage !== saved.imageUrl) void deleteImage(oldImage);
           if (product) {
             toast.success('Producto guardado');
@@ -157,6 +188,19 @@ function Form({
         </Button>
       </div>
       <h1 className="mb-5 text-2xl tracking-tight">{product ? product.name : 'Nuevo producto'}</h1>
+
+      {restored && isDirty && (
+        <div
+          role="status"
+          className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-info/10 px-3 py-2.5 text-sm text-info"
+        >
+          <History className="size-4 shrink-0" aria-hidden />
+          <span className="grow">Recuperamos los cambios que no habías guardado.</span>
+          <button type="button" className="font-semibold underline" onClick={discardDraft}>
+            Descartarlos
+          </button>
+        </div>
+      )}
 
       {isSubmitted && errorCount > 0 && (
         <div role="alert" className="mb-5 rounded-md bg-bad/10 px-3 py-2.5 text-sm text-bad">
@@ -297,10 +341,20 @@ function Form({
                       <FieldError message={errors.variants?.[i]?.name?.message} />
                     </div>
                     <div>
-                      <MoneyInput
-                        aria-label={`Precio de la variante ${i + 1}`}
-                        aria-invalid={Boolean(errors.variants?.[i]?.price)}
-                        {...register(`variants.${i}.price`, { valueAsNumber: true })}
+                      <Controller
+                        control={control}
+                        name={`variants.${i}.price`}
+                        render={({ field: f }) => (
+                          <MoneyInput
+                            ref={f.ref}
+                            name={f.name}
+                            value={f.value}
+                            onChange={f.onChange}
+                            onBlur={f.onBlur}
+                            aria-label={`Precio de la variante ${i + 1}`}
+                            aria-invalid={Boolean(errors.variants?.[i]?.price)}
+                          />
+                        )}
                       />
                       <FieldError message={errors.variants?.[i]?.price?.message} />
                     </div>
@@ -338,10 +392,21 @@ function Form({
           ) : (
             <div className="sm:max-w-[200px]">
               <Label htmlFor="p-price">Precio</Label>
-              <MoneyInput
-                id="p-price"
-                aria-invalid={Boolean(errors.basePrice)}
-                {...register('basePrice', { valueAsNumber: true })}
+              <Controller
+                control={control}
+                name="basePrice"
+                render={({ field: f }) => (
+                  <MoneyInput
+                    id="p-price"
+                    ref={f.ref}
+                    name={f.name}
+                    value={f.value}
+                    onChange={f.onChange}
+                    onBlur={f.onBlur}
+                    placeholder="0"
+                    aria-invalid={Boolean(errors.basePrice)}
+                  />
+                )}
               />
               <FieldError message={errors.basePrice?.message} />
             </div>
@@ -470,7 +535,9 @@ function Form({
           {isDirty ? 'Cambios sin guardar' : product ? 'Sin cambios' : ''}
         </span>
         <Button asChild variant="ghost">
-          <Link href="/admin/carta/productos">Cancelar</Link>
+          <Link href="/admin/carta/productos" onClick={() => productDraft.clear()}>
+            Cancelar
+          </Link>
         </Button>
         <Button type="submit" disabled={save.isPending}>
           {save.isPending && <Loader2 className="animate-spin" aria-hidden />}
@@ -527,7 +594,7 @@ function Form({
             </ul>
           )}
           <Button asChild variant="ghost" size="sm" className="mt-2">
-            <Link href="/admin/carta/adicionales/nuevo">
+            <Link href="/admin/carta/adicionales/nuevo?paraProducto=1">
               <Plus aria-hidden />
               Crear grupo nuevo
             </Link>
@@ -552,6 +619,7 @@ function Form({
                 onClick={() =>
                   remove.mutate(product.id, {
                     onSuccess: () => {
+                      productDraft.clear();
                       toast.success('Producto eliminado');
                       router.replace('/admin/carta/productos');
                     },
@@ -574,17 +642,6 @@ function SectionTitle({ children, action }: { children: string; action?: React.R
     <div className="mt-2 flex items-center justify-between">
       <h2 className="text-sm font-semibold">{children}</h2>
       {action}
-    </div>
-  );
-}
-
-function MoneyInput(props: React.ComponentProps<'input'>) {
-  return (
-    <div className="relative">
-      <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-mute">
-        $
-      </span>
-      <Input type="number" inputMode="decimal" min={0} step="0.01" className="pl-7" {...props} />
     </div>
   );
 }
