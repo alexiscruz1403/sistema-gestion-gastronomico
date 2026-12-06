@@ -1,0 +1,54 @@
+import { OrderStatus, Role } from './enums';
+import { canTransition } from './order-status';
+
+/**
+ * Reglas finas de la matriz de permisos (SPEC §5.2) para pedidos. Funciones puras: las usa la API
+ * para autorizar y el panel para mostrar solo las acciones posibles.
+ *
+ * La nota 1 (el mozo solo opera sus mesas asignadas) llega con las sesiones de mesa (Etapa 4).
+ */
+
+const FLOOR_ROLES: readonly Role[] = [Role.ADMIN, Role.WAITER, Role.CASHIER];
+const KITCHEN_ROLES: readonly Role[] = [Role.ADMIN, Role.COOK];
+
+/** Quién puede llevar el pedido a cada estado (la cancelación va por `canCancelOrder`). */
+const STATUS_ROLES: Record<OrderStatus, readonly Role[]> = {
+  PENDING: [],
+  CONFIRMED: FLOOR_ROLES,
+  PREPARING: KITCHEN_ROLES,
+  READY: KITCHEN_ROLES,
+  DELIVERED: FLOOR_ROLES,
+  CANCELLED: [],
+};
+
+export function canChangeStatus(role: Role, from: OrderStatus, to: OrderStatus): boolean {
+  return canTransition(from, to) && STATUS_ROLES[to].includes(role);
+}
+
+/** Personal: antes de "preparando". Después, solo ADMIN (nota 3). */
+export function canCancelOrder(role: Role, status: OrderStatus): boolean {
+  if (!canTransition(status, OrderStatus.CANCELLED)) return false;
+  if (role === Role.ADMIN) return true;
+  if (role === Role.WAITER || role === Role.CASHIER) {
+    return status === OrderStatus.PENDING || status === OrderStatus.CONFIRMED;
+  }
+  return false;
+}
+
+/** Modificar ítems: solo antes de que la cocina empiece (SPEC §6.5). */
+export function canEditOrderItems(role: Role, status: OrderStatus): boolean {
+  return (
+    FLOOR_ROLES.includes(role) &&
+    (status === OrderStatus.PENDING || status === OrderStatus.CONFIRMED)
+  );
+}
+
+/** El cliente puede cancelar solo mientras está pendiente (nota 4). */
+export function canCustomerCancel(status: OrderStatus): boolean {
+  return status === OrderStatus.PENDING;
+}
+
+/** Próximos estados que `role` puede aplicar, en el orden del flujo. */
+export function nextStatusesFor(role: Role, from: OrderStatus): OrderStatus[] {
+  return Object.values(OrderStatus).filter((to) => canChangeStatus(role, from, to));
+}
