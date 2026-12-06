@@ -121,6 +121,16 @@ describe('carta pública (e2e)', () => {
     expect(products[0].modifierGroups[0].options).toHaveLength(1);
   });
 
+  it('el personal ve la carta completa de su sucursal aunque se oculten los no disponibles', async () => {
+    const res = await ctx.http
+      .get(`/api/v1/branches/${s.branchId}/menu`)
+      .set(s.as.CASHIER)
+      .expect(200);
+    expect(res.body.categories[0].products[0].modifierGroups[0].options).toHaveLength(2);
+    await ctx.http.get(`/api/v1/branches/${s.branchId}/menu`).set(s.as.COOK).expect(403);
+    await ctx.http.get(`/api/v1/branches/${s.branchId}/menu`).expect(401);
+  });
+
   it('404 para sucursales que no existen', async () => {
     await ctx.http.get(`/api/v1/public/restaurants/${SLUG}/branches/nada/menu`).expect(404);
   });

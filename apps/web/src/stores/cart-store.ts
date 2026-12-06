@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
@@ -132,5 +133,14 @@ export function cartTotals(lines: readonly Pick<CartLine, 'quantity' | 'unitPric
       subtotalCents: acc.subtotalCents + l.unitPriceCents * l.quantity,
     }),
     { count: 0, subtotalCents: 0 },
+  );
+}
+
+/** true recién después de hidratar: el carrito vive en localStorage y no existe en el servidor. */
+export function useCartHydrated(): boolean {
+  return useSyncExternalStore(
+    (cb) => useCart.persist.onFinishHydration(cb),
+    () => useCart.persist.hasHydrated(),
+    () => false,
   );
 }

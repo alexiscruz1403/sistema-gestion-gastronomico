@@ -25,6 +25,7 @@ import {
 import { type Response } from 'express';
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+import { BranchAccessService } from '../../common/branch-access.service';
 import { CurrentUser, type RequestUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { FloorService } from './floor.service';
@@ -119,5 +120,5 @@ export class FloorController {
   }
 }
 
-@Module({ controllers: [FloorController], providers: [FloorService] })
+@Module({ controllers: [FloorController], providers: [FloorService, BranchAccessService] })
 export class FloorModule {}

@@ -4,12 +4,12 @@ import { ConfigService } from '@nestjs/config';
 import {
   type DiningArea,
   type DiningTable,
-  Role,
   type TableInput,
   type TableUpdate,
   tableMenuPath,
 } from '@gastro/shared';
 import * as QRCode from 'qrcode';
+import { BranchAccessService } from '../../common/branch-access.service';
 import { type RequestUser } from '../../common/decorators/current-user.decorator';
 import { isUniqueViolation } from '../../common/prisma/errors';
 import { type Env } from '../../config/env';
@@ -41,10 +41,11 @@ export class FloorService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService<Env, true>,
+    private readonly branchAccess: BranchAccessService,
   ) {}
 
   async areas(user: RequestUser, branchId: string): Promise<DiningArea[]> {
-    await this.assertBranchAccess(user, branchId);
+    await this.branchAccess.assert(user, branchId);
     const areas = await this.prisma.diningArea.findMany({
       where: { branchId, isActive: true },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
@@ -59,7 +60,7 @@ export class FloorService {
   }
 
   async createArea(user: RequestUser, branchId: string, name: string): Promise<DiningArea> {
-    await this.assertBranchAccess(user, branchId);
+    await this.branchAccess.assert(user, branchId);
     const last = await this.prisma.diningArea.aggregate({
       where: { branchId },
       _max: { sortOrder: true },
@@ -156,21 +157,5 @@ export class FloorService {
     });
     if (!table) throw new NotFoundException('Mesa inexistente.');
     return table;
-  }
-
-  /**
-   * La sucursal tiene que ser del restaurante del usuario y, salvo ADMIN, estar asignada a él.
-   * El BranchAccessGuard general llega con la multi-sucursal (etapa 5).
-   */
-  private async assertBranchAccess(user: RequestUser, branchId: string): Promise<void> {
-    const branch = await this.prisma.branch.findFirst({
-      where: {
-        id: branchId,
-        restaurantId: user.restaurantId,
-        ...(user.role === Role.ADMIN ? {} : { users: { some: { userId: user.sub } } }),
-      },
-      select: { id: true },
-    });
-    if (!branch) throw new NotFoundException('Sucursal inexistente.');
   }
 }

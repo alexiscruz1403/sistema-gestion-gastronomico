@@ -1,12 +1,18 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { type PublicMenu, type QrResolution } from '@gastro/shared';
+import { BranchAccessService } from '../../common/branch-access.service';
+import { type RequestUser } from '../../common/decorators/current-user.decorator';
 import { money } from '../../common/money';
+import { type Branch, type Restaurant } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
 /** Carta pública (sin login). Solo expone lo que el cliente necesita para pedir. */
 @Injectable()
 export class MenuService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly branchAccess: BranchAccessService,
+  ) {}
 
   async menu(restaurantSlug: string, branchSlug: string): Promise<PublicMenu> {
     const branch = await this.prisma.branch.findFirst({
@@ -14,8 +20,24 @@ export class MenuService {
       include: { restaurant: true },
     });
     if (!branch) throw new NotFoundException('No encontramos esta carta.');
+    return this.build(branch, branch.restaurant.hideUnavailableProducts);
+  }
+
+  /** La misma carta para el personal (mostrador, modificar pedidos): incluye lo no disponible. */
+  async staffMenu(user: RequestUser, branchId: string): Promise<PublicMenu> {
+    await this.branchAccess.assert(user, branchId);
+    const branch = await this.prisma.branch.findUniqueOrThrow({
+      where: { id: branchId },
+      include: { restaurant: true },
+    });
+    return this.build(branch, false);
+  }
+
+  private async build(
+    branch: Branch & { restaurant: Restaurant },
+    hide: boolean,
+  ): Promise<PublicMenu> {
     const { restaurant } = branch;
-    const hide = restaurant.hideUnavailableProducts;
 
     const categories = await this.prisma.category.findMany({
       where: { restaurantId: restaurant.id, isActive: true },

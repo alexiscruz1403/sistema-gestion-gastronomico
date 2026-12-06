@@ -51,14 +51,19 @@ export class HttpExceptionFilter implements ExceptionFilter {
       const statusCode = exception.getStatus();
       const response = exception.getResponse();
       let message = exception.message;
-      if (typeof response === 'object' && response !== null && 'message' in response) {
-        const m = (response as { message: unknown }).message;
-        message = Array.isArray(m) ? m.join(', ') : String(m);
+      let details: unknown;
+      if (typeof response === 'object' && response !== null) {
+        if ('message' in response) {
+          const m = (response as { message: unknown }).message;
+          message = Array.isArray(m) ? m.join(', ') : String(m);
+        }
+        if ('details' in response) details = (response as { details: unknown }).details;
       }
       return {
         statusCode,
         error: REASON[statusCode] ?? exception.name,
         message,
+        ...(details === undefined ? {} : { details }),
       };
     }
 

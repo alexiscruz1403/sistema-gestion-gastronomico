@@ -2,6 +2,7 @@
 
 import { type MenuProduct, unitPriceCents, validateSelection } from '@gastro/shared';
 import { CircleAlert, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
+import Link from 'next/link';
 import { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, SheetContent } from '@/components/ui/dialog';
@@ -36,12 +37,14 @@ export function CartSheet({
   branchId,
   lines,
   tableLabel,
+  checkoutHref,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   branchId: string;
   lines: PricedLine[];
   tableLabel: string | null;
+  checkoutHref: string;
 }) {
   const setQuantity = useCart((s) => s.setQuantity);
   const remove = useCart((s) => s.remove);
@@ -62,11 +65,17 @@ export function CartSheet({
                 <span>Subtotal</span>
                 <span>{formatCents(subtotalCents)}</span>
               </div>
-              <Button size="lg" className="mt-2 w-full" disabled>
-                Confirmar pedido
-              </Button>
+              {valid.length > 0 ? (
+                <Button size="lg" className="mt-2 w-full" asChild>
+                  <Link href={checkoutHref}>Continuar</Link>
+                </Button>
+              ) : (
+                <Button size="lg" className="mt-2 w-full" disabled>
+                  Continuar
+                </Button>
+              )}
               <p className="mt-2 text-center text-xs text-mute">
-                Los pedidos se habilitan en la próxima etapa. Ya podés armar tu carrito.
+                El precio final lo confirma el local.
               </p>
             </div>
           )

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { formatAmountInput, parseAmountInput } from './format';
+import {
+  formatAgo,
+  formatAmountInput,
+  formatDateTime,
+  formatTime,
+  parseAmountInput,
+} from './format';
 
 describe('montos editables', () => {
   it('agrega el separador de miles', () => {
@@ -29,5 +35,19 @@ describe('montos editables', () => {
     expect(formatAmountInput(1500.5)).toBe('1.500,5');
     expect(formatAmountInput(undefined)).toBe('');
     expect(formatAmountInput(Number.NaN)).toBe('');
+  });
+});
+
+describe('fechas', () => {
+  it('formatea hora y fecha en Buenos Aires', () => {
+    expect(formatTime('2026-12-05T00:40:00Z')).toBe('21:40');
+    expect(formatDateTime('2026-12-05T00:40:00Z')).toBe('04/12 21:40');
+  });
+
+  it('expresa el tiempo transcurrido', () => {
+    const now = Date.parse('2026-12-05T12:00:00Z');
+    expect(formatAgo('2026-12-05T11:59:40Z', now)).toBe('recién');
+    expect(formatAgo('2026-12-05T11:55:00Z', now)).toBe('hace 5 min');
+    expect(formatAgo('2026-12-05T09:30:00Z', now)).toBe('hace 2 h');
   });
 });

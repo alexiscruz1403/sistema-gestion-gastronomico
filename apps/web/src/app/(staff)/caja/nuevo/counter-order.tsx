@@ -1,0 +1,226 @@
+'use client';
+
+import { type OrderItemIssue, type OrderType, customerNameSchema } from '@gastro/shared';
+import { ArrowLeft, ShoppingBag } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useId, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import { priceLines } from '@/components/cart/cart-sheet';
+import { DraftLineList } from '@/components/orders/draft-line-list';
+import { toItemInputs, useDraftLines } from '@/components/orders/draft-lines';
+import { ProductPicker } from '@/components/orders/product-picker';
+import { Button } from '@/components/ui/button';
+import { FieldError } from '@/components/ui/field-error';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { ErrorBanner, Loading, errorMessage } from '@/components/ui/states';
+import { Textarea } from '@/components/ui/textarea';
+import { ApiRequestError } from '@/lib/api-client';
+import { useAreas } from '@/lib/floor';
+import { formatCents } from '@/lib/format';
+import { useCreateStaffOrder, useStaffMenu } from '@/lib/orders';
+import { useSession } from '@/lib/session';
+import { cn } from '@/lib/utils';
+import { cartTotals } from '@/stores/cart-store';
+
+/** Pedido de mostrador o de salón cargado por el personal: nace confirmado (RF-ORD-02). */
+export function CounterOrder() {
+  const { data: user } = useSession();
+  const branchId = user?.branches[0]?.id;
+  const menu = useStaffMenu(branchId);
+  const areas = useAreas(branchId);
+  const create = useCreateStaffOrder(branchId);
+  const router = useRouter();
+  const ids = useId();
+
+  const draft = useDraftLines();
+  const [type, setType] = useState<OrderType>('TAKEAWAY');
+  const [tableId, setTableId] = useState('');
+  const [customerName, setCustomerName] = useState('');
+  const [notes, setNotes] = useState('');
+  const [tried, setTried] = useState(false);
+  const [rejected, setRejected] = useState<Set<string>>(new Set());
+
+  const products = useMemo(
+    () =>
+      new Map(
+        (menu.data?.categories ?? []).flatMap((c) => c.products.map((p) => [p.id, p] as const)),
+      ),
+    [menu.data],
+  );
+  const priced = priceLines(draft.lines, products);
+  const invalid = new Set([
+    ...priced.filter((l) => !l.ok).map((l) => l.key),
+    ...[...rejected].filter((k) => draft.lines.some((l) => l.key === k)),
+  ]);
+  const { subtotalCents } = cartTotals(priced);
+  const tables = (areas.data ?? []).flatMap((a) =>
+    a.tables.map((t) => ({ ...t, areaName: a.name })),
+  );
+
+  const nameError =
+    type === 'TAKEAWAY' && customerName.trim()
+      ? customerNameSchema.safeParse(customerName).error?.issues[0]?.message
+      : undefined;
+  const tableError = type === 'DINE_IN' && !tableId ? 'Elegí una mesa.' : undefined;
+
+  const submit = () => {
+    setTried(true);
+    if (tableError || nameError || draft.lines.length === 0 || invalid.size > 0) return;
+    create.mutate(
+      {
+        type,
+        tableId: type === 'DINE_IN' ? tableId : null,
+        customerName: type === 'TAKEAWAY' ? customerName.trim() || null : null,
+        notes: notes.trim() || null,
+        items: toItemInputs(draft.lines),
+      },
+      {
+        onSuccess: (order) => {
+          toast.success(`Pedido #${order.orderNumber} enviado a cocina`);
+          router.push(`/caja?pedido=${order.id}`);
+        },
+        onError: (e) => {
+          const details = e instanceof ApiRequestError ? e.body.details : undefined;
+          if (Array.isArray(details)) {
+            setRejected(
+              new Set(
+                (details as OrderItemIssue[]).flatMap((i) => draft.lines[i.index]?.key ?? []),
+              ),
+            );
+          }
+          toast.error(errorMessage(e));
+        },
+      },
+    );
+  };
+
+  if (!user || menu.isPending) return <Loading />;
+  if (menu.isError) return <ErrorBanner error={menu.error} />;
+
+  return (
+    <section>
+      <div className="mb-5 flex items-center gap-2">
+        <Button variant="ghost" size="icon" asChild>
+          <Link href="/caja" aria-label="Volver a caja">
+            <ArrowLeft className="size-5" aria-hidden />
+          </Link>
+        </Button>
+        <h1 className="text-3xl tracking-tight">Nuevo pedido</h1>
+        <span className="rounded-full bg-info/14 px-2 py-0.5 text-xs font-semibold text-info">
+          Nace confirmado
+        </span>
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
+        <div className="min-w-0 rounded-xl bg-panel p-4 shadow-mise">
+          <ProductPicker menu={menu.data} onAdd={(line) => draft.add(line)} />
+        </div>
+
+        <aside className="rounded-xl bg-panel p-5 shadow-mise lg:sticky lg:top-4 lg:self-start">
+          <div
+            className="flex rounded-md bg-sunk p-0.5 text-sm"
+            role="group"
+            aria-label="Tipo de pedido"
+          >
+            {(
+              [
+                ['DINE_IN', 'En el salón'],
+                ['TAKEAWAY', 'Para llevar'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={type === value}
+                onClick={() => setType(value)}
+                className={cn(
+                  'grow rounded-[7px] px-3 py-1.5 font-medium text-mute transition-colors',
+                  type === value && 'bg-panel text-ink shadow-mise',
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-4">
+            {type === 'DINE_IN' ? (
+              <>
+                <Label htmlFor={`${ids}-table`}>Mesa</Label>
+                <select
+                  id={`${ids}-table`}
+                  value={tableId}
+                  onChange={(e) => setTableId(e.target.value)}
+                  aria-invalid={tried && Boolean(tableError)}
+                  className="block min-h-10 w-full rounded-md bg-panel px-3 py-2 text-base shadow-[inset_0_0_0_1px_var(--line2)] focus:shadow-[inset_0_0_0_1px_var(--acc)] focus:outline-none aria-invalid:shadow-[inset_0_0_0_1px_var(--bad)] md:text-[14.5px]"
+                >
+                  <option value="">Elegí una mesa</option>
+                  {tables.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      Mesa {t.label}
+                      {areas.data && areas.data.length > 1 ? ` · ${t.areaName}` : ''}
+                    </option>
+                  ))}
+                </select>
+                <FieldError message={tried ? tableError : undefined} />
+              </>
+            ) : (
+              <>
+                <Label htmlFor={`${ids}-name`}>
+                  Nombre <span className="font-normal text-mute">Opcional</span>
+                </Label>
+                <Input
+                  id={`${ids}-name`}
+                  value={customerName}
+                  maxLength={80}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  aria-invalid={Boolean(nameError)}
+                />
+                <FieldError message={nameError} />
+              </>
+            )}
+          </div>
+
+          <div className="mt-4">
+            {draft.lines.length === 0 ? (
+              <p className="grid place-items-center py-8 text-center text-sm text-mute">
+                <ShoppingBag className="mb-2 size-5" aria-hidden />
+                Tocá un producto para agregarlo.
+              </p>
+            ) : (
+              <DraftLineList lines={priced} onQuantity={draft.setQuantity} invalid={invalid} />
+            )}
+          </div>
+
+          <div className="mt-4">
+            <Label htmlFor={`${ids}-notes`}>
+              Nota para cocina <span className="font-normal text-mute">Opcional</span>
+            </Label>
+            <Textarea
+              id={`${ids}-notes`}
+              rows={2}
+              maxLength={200}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+          </div>
+
+          <p className="mt-4 flex justify-between text-lg font-bold">
+            <span>Total</span>
+            <span>{formatCents(subtotalCents)}</span>
+          </p>
+          <Button
+            size="lg"
+            className="mt-3 w-full"
+            disabled={draft.lines.length === 0 || invalid.size > 0 || create.isPending}
+            onClick={submit}
+          >
+            {create.isPending ? 'Enviando…' : 'Enviar a cocina'}
+          </Button>
+        </aside>
+      </div>
+    </section>
+  );
+}

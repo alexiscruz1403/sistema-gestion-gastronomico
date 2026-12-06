@@ -11,6 +11,8 @@ const badgeVariants = cva(
         acc: 'bg-acc-soft text-acc',
         ok: 'bg-ok/12 text-ok',
         bad: 'bg-bad/12 text-bad',
+        warn: 'bg-warn/15 text-warn',
+        info: 'bg-info/14 text-info',
       },
     },
     defaultVariants: { tone: 'plain' },
