@@ -40,6 +40,23 @@ obtiene el certificado por HTTP-01.
 
 Comprobar: `curl https://gastronomico.alexis-cruz.website/api/v1/health`.
 
+## Imágenes de la carta (R2)
+
+Para subir fotos de productos, sumar a `~/portfolio/gastronomico/api.env`:
+
+```bash
+R2_ACCOUNT_ID=...
+R2_ACCESS_KEY_ID=...        # token con permiso de escritura solo sobre el bucket
+R2_SECRET_ACCESS_KEY=...
+R2_BUCKET=...
+R2_PUBLIC_URL=https://assets.ejemplo.com   # dominio público del bucket
+R2_PREFIX=gastronomico/
+```
+
+`deploy/app.sh` toma `R2_PUBLIC_URL` como `NEXT_PUBLIC_ASSETS_URL` al construir la web. El bucket necesita una
+regla de CORS que permita `PUT` (con `Content-Type`) desde `PUBLIC_WEB_URL`. Sin estas variables la carta funciona
+igual y el editor muestra que la subida no está configurada.
+
 ## Deploys siguientes (GitHub Actions)
 
 El job `deploy` de `.github/workflows/ci.yml` corre en cada push a `main` con CI verde: actualiza el checkout

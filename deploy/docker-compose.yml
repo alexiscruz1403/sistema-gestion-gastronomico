@@ -22,7 +22,12 @@ services:
       target: web
       args:
         NEXT_PUBLIC_RESTAURANT_NAME: ${NEXT_PUBLIC_RESTAURANT_NAME:-Almacén Tano}
+        # Dominio público del bucket de R2 (imágenes de la carta), el mismo que R2_PUBLIC_URL
+        NEXT_PUBLIC_ASSETS_URL: ${NEXT_PUBLIC_ASSETS_URL:-}
     image: gastronomico-web:latest
+    # La carta pública se renderiza en el servidor y le pide los datos a la API por la red interna
+    environment:
+      API_INTERNAL_URL: http://gastronomico-api:4000
     restart: unless-stopped
     mem_limit: 512m
     depends_on: [api]

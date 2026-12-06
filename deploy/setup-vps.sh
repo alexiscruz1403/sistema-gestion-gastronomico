@@ -32,6 +32,7 @@ if [[ ! -f "$API_ENV" ]]; then
     echo "JWT_ACCESS_TTL_SECONDS=900"
     echo "REFRESH_TOKEN_TTL_DAYS=7"
     echo "CORS_ORIGIN=$PUBLIC_URL"
+    echo "PUBLIC_WEB_URL=$PUBLIC_URL"
     echo "SWAGGER_ENABLED=true"
     echo "SEED_DEMO_PASSWORD=demo-almacen-2026"
   } > "$API_ENV"
