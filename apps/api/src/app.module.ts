@@ -11,9 +11,11 @@ import { RolesGuard } from './common/guards/roles.guard';
 import { validateEnv } from './config/env';
 import { AuthModule } from './modules/auth/auth.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
+import { FloorModule } from './modules/floor/floor.module';
 import { HealthModule } from './modules/health/health.module';
 import { MenuModule } from './modules/menu/menu.module';
 import { RestaurantModule } from './modules/restaurant/restaurant.module';
+import { UploadsModule } from './modules/uploads/uploads.module';
 import { PrismaModule } from './prisma/prisma.module';
 
 const isProd = process.env.NODE_ENV === 'production';
@@ -48,6 +50,8 @@ const isTest = process.env.NODE_ENV === 'test';
     RestaurantModule,
     CatalogModule,
     MenuModule,
+    UploadsModule,
+    FloorModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },
