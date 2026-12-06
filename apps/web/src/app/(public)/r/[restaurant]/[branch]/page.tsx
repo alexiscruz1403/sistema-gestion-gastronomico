@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const menu = await getMenu(restaurant, branch);
   if (!menu) return { title: 'Carta no encontrada' };
   return {
-    title: { absolute: `Carta · ${menu.restaurant.name} ${menu.branch.name}` },
+    title: { absolute: `Carta | ${menu.restaurant.name} ${menu.branch.name}` },
     description: `Mirá la carta de ${menu.restaurant.name} y armá tu pedido.`,
   };
 }

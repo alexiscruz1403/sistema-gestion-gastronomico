@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
 /*
- * Mise · tokens de diseño (portados de design/mise/mise.css).
+ * Mise: tokens de diseño (portados de design/mise/mise.css).
  * Neutros cálidos, un solo acento tomate. Mise sigue el modo del sistema;
  * data-theme="light" | "dark" en <html> fuerza uno (base del futuro selector de modo).
  */
@@ -145,6 +145,11 @@
 @keyframes sheet-left {
   from {
     transform: translateX(100%);
+  }
+}
+@keyframes drawer-right {
+  from {
+    transform: translateX(-100%);
   }
 }
 @media (prefers-reduced-motion: reduce) {

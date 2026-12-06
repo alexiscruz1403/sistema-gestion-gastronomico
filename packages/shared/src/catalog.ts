@@ -229,12 +229,12 @@ export interface ModifierGroup {
   products: { id: string; name: string }[];
 }
 
-/** Texto de la regla tal como lo ve el cliente: "Obligatorio · elegí 1". */
+/** Texto de la regla tal como lo ve el cliente: "Obligatorio, elegí 1". */
 export function modifierRuleLabel(minSelect: number, maxSelect: number): string {
   const req = minSelect > 0 ? 'Obligatorio' : 'Opcional';
-  if (maxSelect === 1) return `${req} · elegí 1`;
-  if (minSelect > 0 && minSelect === maxSelect) return `${req} · elegí ${maxSelect}`;
-  return `${req} · hasta ${maxSelect}`;
+  if (maxSelect === 1) return `${req}, elegí 1`;
+  if (minSelect > 0 && minSelect === maxSelect) return `${req}, elegí ${maxSelect}`;
+  return `${req}, hasta ${maxSelect}`;
 }
 
 // ── Restaurante ──────────────────────────────────────────────────────────

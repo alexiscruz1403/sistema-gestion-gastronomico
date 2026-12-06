@@ -52,7 +52,7 @@ export function MenuView({ menu, table }: { menu: PublicMenu; table?: CartTable 
             <p className="flex items-center gap-1 truncate text-[13px] text-mute">
               <MapPin className="size-3.5 shrink-0" aria-hidden />
               {menu.branch.name}
-              {menu.branch.address && ` · ${menu.branch.address}`}
+              {menu.branch.address && `, ${menu.branch.address}`}
             </p>
           </div>
         </div>

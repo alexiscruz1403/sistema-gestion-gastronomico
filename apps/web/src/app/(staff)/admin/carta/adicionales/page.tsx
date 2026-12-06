@@ -35,7 +35,33 @@ export default function ModifierGroupsPage() {
   return (
     <section className="max-w-[860px]">
       <div className="mb-4 flex justify-end">{newButton}</div>
-      <div className="overflow-x-auto rounded-xl bg-panel shadow-mise">
+      {/* Mobile: tarjetas; la tabla no entra en 375 px. */}
+      <ul className="grid gap-2 sm:hidden">
+        {groups.map((g) => (
+          <li key={g.id} className="rounded-xl bg-panel p-4 shadow-mise">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <b className="block font-semibold">{g.name}</b>
+                <span className="text-[13px] text-mute">
+                  {modifierRuleLabel(g.minSelect, g.maxSelect)}
+                </span>
+              </div>
+              <Button asChild variant="ghost" size="icon" className="-mt-1 -mr-1 size-9 shrink-0">
+                <Link href={`/admin/carta/adicionales/${g.id}`} aria-label={`Editar ${g.name}`}>
+                  <Pencil aria-hidden />
+                </Link>
+              </Button>
+            </div>
+            <p className="mt-2 text-sm text-mute">
+              <Options group={g} />
+            </p>
+            <p className="mt-2 text-[13px] text-faint">
+              Usado en {g.products.length} {g.products.length === 1 ? 'producto' : 'productos'}
+            </p>
+          </li>
+        ))}
+      </ul>
+      <div className="hidden overflow-x-auto rounded-xl bg-panel shadow-mise sm:block">
         <table className="w-full text-sm">
           <thead className="text-left text-xs text-mute">
             <tr className="border-b">
@@ -54,18 +80,7 @@ export default function ModifierGroupsPage() {
                   {modifierRuleLabel(g.minSelect, g.maxSelect)}
                 </td>
                 <td className="max-w-[280px] px-3 py-2.5 text-mute">
-                  {g.options.map((o, i) => (
-                    <span key={o.id}>
-                      {i > 0 && ', '}
-                      {o.name}
-                      {Number(o.priceDelta) > 0 && ` +${formatMoney(o.priceDelta)}`}
-                      {!o.isAvailable && (
-                        <Badge className="ml-1 text-[11px]" tone="plain">
-                          no disp.
-                        </Badge>
-                      )}
-                    </span>
-                  ))}
+                  <Options group={g} />
                 </td>
                 <td className="px-3 py-2.5 text-right whitespace-nowrap">
                   {g.products.length} prod.
@@ -84,4 +99,21 @@ export default function ModifierGroupsPage() {
       </div>
     </section>
   );
+}
+
+type Group = NonNullable<ReturnType<typeof useModifierGroups>['data']>[number];
+
+function Options({ group }: { group: Group }) {
+  return group.options.map((o, i) => (
+    <span key={o.id}>
+      {i > 0 && ', '}
+      {o.name}
+      {Number(o.priceDelta) > 0 && ` +${formatMoney(o.priceDelta)}`}
+      {!o.isAvailable && (
+        <Badge className="ml-1 text-[11px]" tone="plain">
+          no disp.
+        </Badge>
+      )}
+    </span>
+  ));
 }

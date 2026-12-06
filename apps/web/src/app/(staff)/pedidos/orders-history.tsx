@@ -8,6 +8,7 @@ import {
   type OrderType,
 } from '@gastro/shared';
 import { ClipboardList, Search } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useDeferredValue, useState } from 'react';
 import { orderWho } from '@/components/orders/order-panel';
@@ -22,7 +23,7 @@ import { cn } from '@/lib/utils';
 
 const PAGE_SIZE = 20;
 const selectClass =
-  'min-h-10 rounded-md bg-panel px-3 py-2 text-[14.5px] shadow-[inset_0_0_0_1px_var(--line2)] focus:shadow-[inset_0_0_0_1px_var(--acc)] focus:outline-none';
+  'min-h-10 min-w-0 rounded-md bg-panel px-3 py-2 text-base sm:text-[14.5px] shadow-[inset_0_0_0_1px_var(--line2)] focus:shadow-[inset_0_0_0_1px_var(--acc)] focus:outline-none';
 
 /** Historial básico con paginación (RF-ORD-09). Los filtros avanzados llegan en la etapa 5. */
 export function OrdersHistory() {
@@ -62,8 +63,8 @@ export function OrdersHistory() {
             : 'Historial de la sucursal, del más reciente al más antiguo.'}
       </p>
 
-      <div className="mb-3 flex flex-wrap gap-2">
-        <label className="relative w-full sm:w-64">
+      <div className="mb-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        <label className="relative col-span-2 sm:w-64">
           <Search
             className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-mute"
             aria-hidden
@@ -118,72 +119,103 @@ export function OrdersHistory() {
           </EmptyState>
         </div>
       ) : (
-        <div
-          className={cn(
-            'overflow-x-auto rounded-xl bg-panel shadow-mise',
-            list.isPlaceholderData && 'opacity-70',
-          )}
-        >
-          <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="border-b text-[12.5px] text-mute">
-              <tr>
-                <th scope="col" className="px-4 py-2.5 font-semibold">
-                  N°
-                </th>
-                <th scope="col" className="px-4 py-2.5 font-semibold">
-                  Hora
-                </th>
-                <th scope="col" className="px-4 py-2.5 font-semibold">
-                  Origen
-                </th>
-                <th scope="col" className="px-4 py-2.5 font-semibold">
-                  Mesa o cliente
-                </th>
-                <th scope="col" className="px-4 py-2.5 font-semibold">
-                  Mozo
-                </th>
-                <th scope="col" className="px-4 py-2.5 font-semibold">
-                  Estado
-                </th>
-                <th scope="col" className="px-4 py-2.5 text-right font-semibold">
-                  Total
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.data.data.map((o) => (
-                <tr
-                  key={o.id}
-                  onClick={() => router.push(`/pedidos/${o.id}`)}
-                  className="cursor-pointer border-b last:border-b-0 hover:bg-sunk"
+        <>
+          {/* Mobile: tarjetas; la tabla queda para pantallas anchas. */}
+          <ul
+            className={cn(
+              'overflow-hidden rounded-xl bg-panel shadow-mise sm:hidden',
+              list.isPlaceholderData && 'opacity-70',
+            )}
+          >
+            {list.data.data.map((o) => (
+              <li key={o.id} className="border-b last:border-b-0">
+                <Link
+                  href={`/pedidos/${o.id}`}
+                  className="grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 hover:bg-sunk"
                 >
-                  <td className="px-4 py-2.5 font-bold">
-                    <a
-                      href={`/pedidos/${o.id}`}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        router.push(`/pedidos/${o.id}`);
-                      }}
-                      className="focus-visible:underline"
-                    >
-                      #{o.orderNumber}
-                    </a>
-                  </td>
-                  <td className="px-4 py-2.5 whitespace-nowrap tabular-nums">
-                    {formatDateTime(o.createdAt)}
-                  </td>
-                  <td className="px-4 py-2.5">{ORDER_SOURCE_LABEL[o.source]}</td>
-                  <td className="px-4 py-2.5">{orderWho(o)}</td>
-                  <td className="px-4 py-2.5 text-mute">{o.waiter?.fullName ?? '-'}</td>
-                  <td className="px-4 py-2.5">
+                  <b className="text-lg">#{o.orderNumber}</b>
+                  <span className="min-w-0">
+                    <span className="block truncate font-semibold">{orderWho(o)}</span>
+                    <span className="flex flex-wrap gap-x-2.5 text-[13px] text-mute">
+                      <span className="tabular-nums">{formatDateTime(o.createdAt)}</span>
+                      <span>{ORDER_SOURCE_LABEL[o.source]}</span>
+                    </span>
+                  </span>
+                  <span className="grid justify-items-end gap-1">
                     <StatusBadge status={o.status} />
-                  </td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">{formatMoney(o.total)}</td>
+                    <span className="text-sm tabular-nums">{formatMoney(o.total)}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <div
+            className={cn(
+              'hidden overflow-x-auto rounded-xl bg-panel shadow-mise sm:block',
+              list.isPlaceholderData && 'opacity-70',
+            )}
+          >
+            <table className="w-full min-w-[720px] text-left text-sm">
+              <thead className="border-b text-[12.5px] text-mute">
+                <tr>
+                  <th scope="col" className="px-4 py-2.5 font-semibold">
+                    N°
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 font-semibold">
+                    Hora
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 font-semibold">
+                    Origen
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 font-semibold">
+                    Mesa o cliente
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 font-semibold">
+                    Mozo
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 font-semibold">
+                    Estado
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 text-right font-semibold">
+                    Total
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {list.data.data.map((o) => (
+                  <tr
+                    key={o.id}
+                    onClick={() => router.push(`/pedidos/${o.id}`)}
+                    className="cursor-pointer border-b last:border-b-0 hover:bg-sunk"
+                  >
+                    <td className="px-4 py-2.5 font-bold">
+                      <a
+                        href={`/pedidos/${o.id}`}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          router.push(`/pedidos/${o.id}`);
+                        }}
+                        className="focus-visible:underline"
+                      >
+                        #{o.orderNumber}
+                      </a>
+                    </td>
+                    <td className="px-4 py-2.5 whitespace-nowrap tabular-nums">
+                      {formatDateTime(o.createdAt)}
+                    </td>
+                    <td className="px-4 py-2.5">{ORDER_SOURCE_LABEL[o.source]}</td>
+                    <td className="px-4 py-2.5">{orderWho(o)}</td>
+                    <td className="px-4 py-2.5 text-mute">{o.waiter?.fullName ?? '-'}</td>
+                    <td className="px-4 py-2.5">
+                      <StatusBadge status={o.status} />
+                    </td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">{formatMoney(o.total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {total > 0 && (

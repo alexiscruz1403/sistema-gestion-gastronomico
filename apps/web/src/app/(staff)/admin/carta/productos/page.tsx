@@ -32,7 +32,7 @@ function detail(p: ProductSummary): string {
   if (p.variantCount > 0) parts.push(`${p.variantCount} variantes`);
   if (p.modifierGroups.length > 0) parts.push(p.modifierGroups.map((g) => g.name).join(', '));
   if (parts.length === 0) parts.push('Sin opciones');
-  return `${parts.join(' · ')} · ${p.prepTimeMinutes} min`;
+  return `${parts.join(', ')}, ${p.prepTimeMinutes} min`;
 }
 
 export default function ProductsPage() {
@@ -81,7 +81,7 @@ export default function ProductsPage() {
   return (
     <section className="max-w-[900px]">
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <label className="relative min-w-[200px] grow sm:max-w-[320px]">
+        <label className="relative min-w-0 flex-1 sm:max-w-[320px]">
           <Search
             className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint"
             aria-hidden
@@ -95,10 +95,14 @@ export default function ProductsPage() {
             className="pl-9"
           />
         </label>
-        <div className="flex rounded-md bg-sunk p-0.5 text-sm" role="group" aria-label="Filtro">
+        <div
+          className="order-last flex w-full rounded-md bg-sunk p-0.5 text-sm sm:order-none sm:w-auto"
+          role="group"
+          aria-label="Filtro"
+        >
           {[
             [false, 'Todos'],
-            [true, `No disponibles${unavailableCount ? ` · ${unavailableCount}` : ''}`],
+            [true, `No disponibles${unavailableCount ? ` (${unavailableCount})` : ''}`],
           ].map(([value, label]) => (
             <button
               key={String(value)}
@@ -106,7 +110,7 @@ export default function ProductsPage() {
               aria-pressed={onlyUnavailable === value}
               onClick={() => setOnlyUnavailable(value as boolean)}
               className={cn(
-                'rounded-[7px] px-3 py-1.5 font-medium text-mute transition-colors',
+                'grow rounded-[7px] px-3 py-1.5 font-medium text-mute transition-colors sm:grow-0',
                 onlyUnavailable === value && 'bg-panel text-ink shadow-mise',
               )}
             >
@@ -115,9 +119,9 @@ export default function ProductsPage() {
           ))}
         </div>
         <Button asChild className="ml-auto">
-          <Link href="/admin/carta/productos/nuevo">
+          <Link href="/admin/carta/productos/nuevo" aria-label="Nuevo producto">
             <Plus aria-hidden />
-            Nuevo producto
+            Nuevo<span className="hidden sm:inline"> producto</span>
           </Link>
         </Button>
       </div>
@@ -137,13 +141,17 @@ export default function ProductsPage() {
               <h2 className="flex items-center gap-2 px-3 pt-4 pb-1.5 text-xs font-semibold tracking-wide text-mute uppercase">
                 {category.name}
                 <span className="font-normal">{items.length}</span>
-                {!category.isActive && <span className="font-normal normal-case">· oculta</span>}
+                {!category.isActive && (
+                  <span className="rounded bg-sunk px-1.5 py-0.5 font-normal normal-case">
+                    oculta
+                  </span>
+                )}
               </h2>
               <ul>
                 {items.map((p) => (
                   <li
                     key={p.id}
-                    className="grid grid-cols-[44px_minmax(0,1fr)_auto_auto_auto] items-center gap-3 border-b px-3 py-2 last:border-b-0"
+                    className="grid grid-cols-[44px_minmax(0,1fr)_auto_auto] items-center gap-3 border-b px-3 py-2.5 last:border-b-0 sm:grid-cols-[44px_minmax(0,1fr)_auto_auto_auto]"
                   >
                     <Thumb name={p.name} imageUrl={p.imageUrl} size={44} />
                     <span className="min-w-0">
@@ -156,8 +164,14 @@ export default function ProductsPage() {
                         {p.name}
                       </b>
                       <span className="block truncate text-xs text-mute">{detail(p)}</span>
+                      <span className="mt-0.5 block text-sm font-semibold sm:hidden">
+                        {p.variantCount > 0 && (
+                          <span className="font-normal text-mute">desde </span>
+                        )}
+                        {formatMoney(p.fromPrice)}
+                      </span>
                     </span>
-                    <span className="text-sm font-semibold whitespace-nowrap">
+                    <span className="hidden text-sm font-semibold whitespace-nowrap sm:block">
                       {p.variantCount > 0 && <span className="font-normal text-mute">desde </span>}
                       {formatMoney(p.fromPrice)}
                     </span>

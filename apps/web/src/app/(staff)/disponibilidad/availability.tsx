@@ -112,7 +112,7 @@ export function Availability() {
                     <b className="block font-semibold">{o.name}</b>
                     <small className="text-[12.5px] text-mute">
                       {o.group}
-                      {!o.isAvailable && ' · no disponible'}
+                      {!o.isAvailable && ', no disponible'}
                     </small>
                   </span>
                   <Switch

@@ -63,7 +63,7 @@ export function TablesList() {
       <header className="mb-5">
         <h1 className="text-3xl tracking-tight">Mesas</h1>
         <p className="text-sm text-mute">
-          Sucursal {branch.name} · {plural(total, 'mesa')}. Cada mesa tiene un QR que abre la carta
+          Sucursal {branch.name}, {plural(total, 'mesa')}. Cada mesa tiene un QR que abre la carta
           asociada a ella.
         </p>
       </header>

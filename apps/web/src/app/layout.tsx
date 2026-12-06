@@ -6,7 +6,7 @@ import { Providers } from './providers';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: { default: 'Sistema Gastronómico', template: '%s · Sistema Gastronómico' },
+  title: { default: 'Sistema Gastronómico', template: '%s | Sistema Gastronómico' },
   description: 'Pedidos en el local, para retirar y online, con cocina en tiempo real.',
 };
 

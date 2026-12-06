@@ -89,10 +89,8 @@ export function ImageField({
         >
           <span>
             <Upload className="mx-auto mb-1.5 size-5" aria-hidden />
-            <b className="block text-ink">
-              {uploading ? `Subiendo · ${state.pct}%` : 'Subir foto'}
-            </b>
-            JPG, PNG o WebP · hasta 5 MB
+            <b className="block text-ink">{uploading ? `Subiendo ${state.pct}%` : 'Subir foto'}</b>
+            JPG, PNG o WebP, hasta 5 MB
           </span>
           {uploading && <Progress pct={state.pct} />}
         </button>

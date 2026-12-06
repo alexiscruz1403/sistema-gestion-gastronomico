@@ -29,7 +29,7 @@ const ACTION_LABEL: Partial<Record<OrderStatus, string>> = {
 
 export function orderWho(o: Pick<OrderDetail, 'table' | 'customerName' | 'type'>): string {
   if (o.table) return `Mesa ${o.table.label}`;
-  return o.customerName ? `Retira · ${o.customerName}` : 'Para llevar';
+  return o.customerName ? `Retira ${o.customerName}` : 'Para llevar';
 }
 
 /** Detalle de un pedido con las acciones que el rol puede hacer en su estado (DESIGN §10.3). */
@@ -46,9 +46,12 @@ export function OrderPanel({ order, role }: { order: OrderDetail; role: Role }) 
       <header className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-3xl font-bold tracking-tight">#{order.orderNumber}</h2>
-          <p className="mt-0.5 text-sm text-mute">
-            {orderWho(order)} · {ORDER_SOURCE_LABEL[order.source]} · {formatTime(order.createdAt)} (
-            {formatAgo(order.createdAt)})
+          <p className="mt-0.5 font-semibold">{orderWho(order)}</p>
+          <p className="flex flex-wrap gap-x-2.5 text-sm text-mute">
+            <span>{ORDER_SOURCE_LABEL[order.source]}</span>
+            <span>
+              {formatTime(order.createdAt)} ({formatAgo(order.createdAt)})
+            </span>
           </p>
         </div>
         <StatusBadge status={order.status} />
@@ -57,7 +60,9 @@ export function OrderPanel({ order, role }: { order: OrderDetail; role: Role }) 
       {!order.table && (
         <p className="mt-3 text-sm">
           Código <span className="font-mono font-bold tracking-widest">{order.pickupCode}</span>
-          {order.customerPhone && <span className="text-mute"> · Tel. {order.customerPhone}</span>}
+          {order.customerPhone && (
+            <span className="ml-3 text-mute">Tel. {order.customerPhone}</span>
+          )}
         </p>
       )}
 
@@ -73,7 +78,7 @@ export function OrderPanel({ order, role }: { order: OrderDetail; role: Role }) 
                 <span className="block text-[13px] text-mute">
                   {[item.variantName, ...item.modifiers.map((m) => m.name)]
                     .filter(Boolean)
-                    .join(' · ')}
+                    .join(', ')}
                 </span>
               )}
               {item.notes && (
@@ -94,7 +99,7 @@ export function OrderPanel({ order, role }: { order: OrderDetail; role: Role }) 
         <span>{formatMoney(order.total)}</span>
       </p>
       <p className="text-[13px] text-mute">
-        {order.paymentStatus === 'PAID' ? 'Cobrado' : 'Sin cobrar · se paga en el local'}
+        {order.paymentStatus === 'PAID' ? 'Cobrado' : 'Sin cobrar, se paga en el local'}
       </p>
 
       {order.status === 'CANCELLED' && order.cancelReason && (

@@ -14,10 +14,12 @@ import { toast } from 'sonner';
 import { OrderPanel, orderWho } from '@/components/orders/order-panel';
 import { StatusBadge } from '@/components/orders/status-badge';
 import { Button } from '@/components/ui/button';
+import { Dialog, SheetContent } from '@/components/ui/dialog';
 import { EmptyState, ErrorBanner, Loading } from '@/components/ui/states';
 import { formatAgo, formatMoney } from '@/lib/format';
 import { OPS_REFRESH_MS, useBranchOrders, useOrder } from '@/lib/orders';
 import { useSession } from '@/lib/session';
+import { useMediaQuery } from '@/lib/use-media-query';
 import { cn } from '@/lib/utils';
 
 const FILTERS: { id: string; label: string; statuses: readonly OrderStatus[] }[] = [
@@ -45,6 +47,8 @@ export function Cashier() {
     FILTERS.find((f) => f.id === filter)!.statuses.includes(o.status),
   );
   const selected = useOrder(selectedId, { live: true });
+  // En pantallas chicas el detalle se abre en un panel en lugar de ir debajo de la lista.
+  const wide = useMediaQuery('(min-width: 1280px)', true);
 
   const select = (id: string | null) =>
     router.replace(id ? `/caja?pedido=${id}` : '/caja', { scroll: false });
@@ -84,6 +88,14 @@ export function Cashier() {
 
   if (!user) return <Loading />;
 
+  const detail = selected.data ? (
+    <OrderPanel order={selected.data} role={user.role} />
+  ) : selected.isError ? (
+    <ErrorBanner error={selected.error} />
+  ) : (
+    <Loading />
+  );
+
   return (
     <section>
       <div className="mb-5 flex flex-wrap items-center gap-3">
@@ -92,17 +104,17 @@ export function Cashier() {
           Se actualiza cada {OPS_REFRESH_MS / 1000} s
         </span>
         <Button className="ml-auto" asChild>
-          <Link href="/caja/nuevo">
+          <Link href="/caja/nuevo" aria-label="Nuevo pedido">
             <Plus aria-hidden />
-            Nuevo pedido
+            Nuevo<span className="hidden sm:inline"> pedido</span>
           </Link>
         </Button>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(360px,440px)]">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(360px,440px)]">
         <div className="min-w-0">
           <div
-            className="mb-3 flex flex-wrap rounded-md bg-sunk p-0.5 text-sm"
+            className="mb-3 grid grid-cols-[repeat(auto-fit,minmax(128px,1fr))] rounded-md bg-sunk p-0.5 text-sm"
             role="group"
             aria-label="Filtro"
           >
@@ -115,11 +127,12 @@ export function Cashier() {
                   aria-pressed={filter === f.id}
                   onClick={() => setFilter(f.id)}
                   className={cn(
-                    'rounded-[7px] px-3 py-1.5 font-medium text-mute transition-colors',
+                    'rounded-[7px] px-3 py-2 font-medium whitespace-nowrap text-mute transition-colors sm:py-1.5',
                     filter === f.id && 'bg-panel text-ink shadow-mise',
                   )}
                 >
-                  {f.label} · {count}
+                  {f.label}
+                  <span className="ml-1.5 tabular-nums opacity-70">{count}</span>
                 </button>
               );
             })}
@@ -147,23 +160,29 @@ export function Cashier() {
               ))}
             </ul>
           )}
-          <p className="mt-2 text-xs text-faint">Atajos: J y K para moverse entre pedidos.</p>
+          <p className="mt-2 hidden text-xs text-faint xl:block">
+            Atajos: J y K para moverse entre pedidos.
+          </p>
         </div>
 
-        <aside className="rounded-xl bg-panel p-5 shadow-mise lg:sticky lg:top-4 lg:self-start">
-          {!selectedId ? (
-            <p className="py-10 text-center text-sm text-mute">
-              Elegí un pedido para ver el detalle.
-            </p>
-          ) : selected.data ? (
-            <OrderPanel order={selected.data} role={user.role} />
-          ) : selected.isError ? (
-            <ErrorBanner error={selected.error} />
-          ) : (
-            <Loading />
-          )}
-        </aside>
+        {wide && (
+          <aside className="sticky top-4 self-start rounded-xl bg-panel p-5 shadow-mise">
+            {!selectedId ? (
+              <p className="py-10 text-center text-sm text-mute">
+                Elegí un pedido para ver el detalle.
+              </p>
+            ) : (
+              detail
+            )}
+          </aside>
+        )}
       </div>
+
+      {!wide && (
+        <Dialog open={Boolean(selectedId)} onOpenChange={(open) => !open && select(null)}>
+          <SheetContent title="Detalle del pedido">{detail}</SheetContent>
+        </Dialog>
+      )}
     </section>
   );
 }
@@ -184,15 +203,17 @@ function OrderRow({
         onClick={onSelect}
         aria-current={active ? 'true' : undefined}
         className={cn(
-          'grid w-full grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-sunk',
+          'grid w-full grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-sunk sm:grid-cols-[56px_minmax(0,1fr)_auto]',
           active && 'bg-sunk shadow-[inset_3px_0_0_var(--acc)]',
         )}
       >
         <b className="text-lg">#{o.orderNumber}</b>
         <span className="min-w-0">
           <span className="block truncate font-semibold">{orderWho(o)}</span>
-          <span className="block truncate text-[13px] text-mute">
-            {ORDER_SOURCE_LABEL[o.source]} · {formatAgo(o.createdAt)} · {formatMoney(o.total)}
+          <span className="flex flex-wrap gap-x-2.5 text-[13px] text-mute">
+            <span>{ORDER_SOURCE_LABEL[o.source]}</span>
+            <span>{formatAgo(o.createdAt)}</span>
+            <span className="tabular-nums">{formatMoney(o.total)}</span>
           </span>
         </span>
         <StatusBadge status={o.status} />

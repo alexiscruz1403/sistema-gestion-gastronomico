@@ -432,7 +432,7 @@ function Form({
                     <span>
                       <b className="font-semibold">{g.name}</b>{' '}
                       <span className="text-sm text-mute">
-                        · {modifierRuleLabel(g.minSelect, g.maxSelect).toLowerCase()}
+                        ({modifierRuleLabel(g.minSelect, g.maxSelect).toLowerCase()})
                       </span>
                     </span>
                     <Button
@@ -458,7 +458,7 @@ function Form({
                         (o) =>
                           o.name + (Number(o.priceDelta) ? ` +${formatMoney(o.priceDelta)}` : ''),
                       )
-                      .join(' · ')}
+                      .join(', ')}
                   </p>
                 </li>
               ))}

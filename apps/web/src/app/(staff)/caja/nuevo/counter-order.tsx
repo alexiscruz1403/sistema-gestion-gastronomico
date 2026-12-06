@@ -100,14 +100,14 @@ export function CounterOrder() {
   if (menu.isError) return <ErrorBanner error={menu.error} />;
 
   return (
-    <section>
+    <section className="pb-20 lg:pb-0">
       <div className="mb-5 flex items-center gap-2">
         <Button variant="ghost" size="icon" asChild>
           <Link href="/caja" aria-label="Volver a caja">
             <ArrowLeft className="size-5" aria-hidden />
           </Link>
         </Button>
-        <h1 className="text-3xl tracking-tight">Nuevo pedido</h1>
+        <h1 className="text-2xl tracking-tight sm:text-3xl">Nuevo pedido</h1>
         <span className="rounded-full bg-info/14 px-2 py-0.5 text-xs font-semibold text-info">
           Nace confirmado
         </span>
@@ -118,7 +118,10 @@ export function CounterOrder() {
           <ProductPicker menu={menu.data} onAdd={(line) => draft.add(line)} />
         </div>
 
-        <aside className="rounded-xl bg-panel p-5 shadow-mise lg:sticky lg:top-4 lg:self-start">
+        <aside
+          id="ticket"
+          className="scroll-mt-16 rounded-xl bg-panel p-5 shadow-mise lg:sticky lg:top-4 lg:self-start"
+        >
           <div
             className="flex rounded-md bg-sunk p-0.5 text-sm"
             role="group"
@@ -160,7 +163,7 @@ export function CounterOrder() {
                   {tables.map((t) => (
                     <option key={t.id} value={t.id}>
                       Mesa {t.label}
-                      {areas.data && areas.data.length > 1 ? ` · ${t.areaName}` : ''}
+                      {areas.data && areas.data.length > 1 ? ` (${t.areaName})` : ''}
                     </option>
                   ))}
                 </select>
@@ -221,6 +224,19 @@ export function CounterOrder() {
           </Button>
         </aside>
       </div>
+
+      {/* Mobile: el ticket queda debajo de la carta; esta barra muestra el total y lleva a él. */}
+      {draft.lines.length > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-panel/95 px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
+          <a
+            href="#ticket"
+            className="flex min-h-12 items-center justify-between rounded-lg bg-acc px-4 font-semibold text-on-acc"
+          >
+            <span>Ver ticket ({draft.lines.reduce((n, l) => n + l.quantity, 0)})</span>
+            <span className="tabular-nums">{formatCents(subtotalCents)}</span>
+          </a>
+        </div>
+      )}
     </section>
   );
 }

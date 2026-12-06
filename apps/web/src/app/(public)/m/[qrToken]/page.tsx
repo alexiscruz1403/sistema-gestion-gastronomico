@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const data = await load((await params).qrToken);
   if (!data) return { title: 'QR no válido' };
   return {
-    title: { absolute: `Mesa ${data.qr.table.label} · ${data.menu.restaurant.name}` },
+    title: { absolute: `Mesa ${data.qr.table.label} | ${data.menu.restaurant.name}` },
     robots: { index: false },
   };
 }
