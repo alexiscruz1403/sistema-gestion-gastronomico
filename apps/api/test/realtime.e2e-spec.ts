@@ -32,7 +32,12 @@ describe('tiempo real (e2e)', () => {
   /** Conecta y espera el `ready` (personal) o el `connect` (anónimo). */
   const connect = (auth?: { token: string }): Promise<Socket> =>
     new Promise((resolve, reject) => {
-      const socket = io(url, { path: REALTIME_PATH, auth, transports: ['websocket'] });
+      const socket = io(url, {
+        path: REALTIME_PATH,
+        addTrailingSlash: false,
+        auth,
+        transports: ['websocket'],
+      });
       sockets.push(socket);
       socket.once(auth ? 'ready' : 'connect', () => resolve(socket));
       socket.once('connect_error', reject);

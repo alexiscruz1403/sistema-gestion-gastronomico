@@ -16,6 +16,8 @@ export class RealtimeAdapter extends IoAdapter {
     return super.createIOServer(port, {
       ...options,
       path: REALTIME_PATH,
+      // Sin barra final: el rewrite de Next (dev) redirige `/socket.io/` a `/socket.io`.
+      addTrailingSlash: false,
       cors: { origin: this.origins, credentials: true },
     }) as Server;
   }
