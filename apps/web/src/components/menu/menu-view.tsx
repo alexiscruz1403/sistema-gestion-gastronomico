@@ -131,29 +131,79 @@ export function MenuView({ menu, table }: { menu: PublicMenu; table?: CartTable 
 /** Pestañas de categorías que siguen el scroll, y la lista de platos. */
 function CategoryNav({ menu, onPick }: { menu: PublicMenu; onPick: (p: MenuProduct) => void }) {
   const [active, setActive] = useState(menu.categories[0]?.id);
+  const nav = useRef<HTMLElement>(null);
   const sections = useRef(new Map<string, HTMLElement>());
   const tabs = useRef(new Map<string, HTMLButtonElement>());
+  /** Mientras dura el scroll que disparó un toque en una pestaña, la pestaña elegida manda. */
+  const locked = useRef(false);
 
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.filter((e) => e.isIntersecting);
-        const top = visible.sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-        if (top) setActive(top.target.id.replace('cat-', ''));
-      },
-      { rootMargin: '-64px 0px -60% 0px' },
-    );
-    sections.current.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
+    let frame = 0;
+    // La categoría activa es la última cuyo título ya pasó por debajo de la barra de pestañas.
+    // Al llegar al final de la página, la última (puede ser corta y no llegar arriba).
+    const update = () => {
+      frame = 0;
+      if (locked.current) return;
+      const line = (nav.current?.getBoundingClientRect().bottom ?? 0) + 12;
+      const atBottom =
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+      let current = menu.categories[0]?.id;
+      for (const c of menu.categories) {
+        const el = sections.current.get(c.id);
+        if (el && el.getBoundingClientRect().top <= line) current = c.id;
+      }
+      if (atBottom && window.scrollY > 0) current = menu.categories.at(-1)?.id ?? current;
+      setActive(current);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    update();
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      cancelAnimationFrame(frame);
+    };
   }, [menu]);
 
+  // Lleva la pestaña activa a la vista moviendo solo la barra. scrollIntoView movería también
+  // la página y cortaría el scroll suave hacia la categoría elegida.
   useEffect(() => {
-    if (active) tabs.current.get(active)?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    const bar = nav.current;
+    const tab = active ? tabs.current.get(active) : undefined;
+    if (!bar || !tab) return;
+    const left = tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2;
+    bar.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
   }, [active]);
+
+  const pick = (id: string) => {
+    const section = sections.current.get(id);
+    if (!section) return;
+    setActive(id);
+    locked.current = true;
+    const unlock = () => {
+      locked.current = false;
+      window.removeEventListener('scrollend', unlock);
+      window.removeEventListener('wheel', unlock);
+      window.removeEventListener('touchstart', unlock);
+      clearTimeout(timer);
+    };
+    // scrollend no existe en todos los navegadores: el tope de tiempo cubre ese caso.
+    const timer = setTimeout(unlock, 1200);
+    window.addEventListener('scrollend', unlock);
+    // Si la persona vuelve a scrollear a mano, el seguimiento retoma enseguida.
+    window.addEventListener('wheel', unlock, { passive: true });
+    window.addEventListener('touchstart', unlock, { passive: true });
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    section.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  };
 
   return (
     <>
       <nav
+        ref={nav}
         aria-label="Categorías"
         className="sticky top-0 z-20 flex gap-1 overflow-x-auto bg-panel/95 px-3.5 py-2 backdrop-blur [scrollbar-width:none]"
       >
@@ -165,9 +215,7 @@ function CategoryNav({ menu, onPick }: { menu: PublicMenu; onPick: (p: MenuProdu
             }}
             type="button"
             aria-current={active === c.id ? 'true' : undefined}
-            onClick={() =>
-              sections.current.get(c.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-            }
+            onClick={() => pick(c.id)}
             className={cn(
               'flex-none rounded-full px-3 py-[7px] text-[13.5px] font-medium text-mute transition-colors duration-200',
               active === c.id && 'bg-ink text-panel',

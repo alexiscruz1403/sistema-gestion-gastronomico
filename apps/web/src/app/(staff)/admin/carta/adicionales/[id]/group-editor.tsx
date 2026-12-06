@@ -18,9 +18,11 @@ import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/u
 import { FieldError } from '@/components/ui/field-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { MoneyInput } from '@/components/ui/money-input';
 import { ErrorBanner, Loading, errorMessage } from '@/components/ui/states';
 import { Switch } from '@/components/ui/switch';
 import { useDeleteModifierGroup, useModifierGroup, useSaveModifierGroup } from '@/lib/catalog';
+import { productDraft, productDraftPath, useProductDraft } from '@/lib/product-draft';
 
 function toForm(g: ModifierGroup | undefined): ModifierGroupInput {
   return {
@@ -38,15 +40,18 @@ function toForm(g: ModifierGroup | undefined): ModifierGroupInput {
   };
 }
 
-export function GroupEditor({ id }: { id: string | undefined }) {
+export function GroupEditor({ id, forProduct }: { id: string | undefined; forProduct?: boolean }) {
   const group = useModifierGroup(id);
   if (group.isLoading) return <Loading />;
   if (group.error) return <ErrorBanner error={group.error} />;
-  return <Form key={group.data?.id ?? 'nuevo'} group={group.data} />;
+  return <Form key={group.data?.id ?? 'nuevo'} group={group.data} forProduct={forProduct} />;
 }
 
-function Form({ group }: { group: ModifierGroup | undefined }) {
+function Form({ group, forProduct }: { group: ModifierGroup | undefined; forProduct?: boolean }) {
   const router = useRouter();
+  // Se llegó desde el editor de un producto: al crear el grupo se vuelve ahí con el grupo elegido.
+  const draft = useProductDraft();
+  const backTo = forProduct && !group && draft ? productDraftPath(draft) : null;
   const save = useSaveModifierGroup();
   const remove = useDeleteModifierGroup();
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -70,9 +75,17 @@ function Form({ group }: { group: ModifierGroup | undefined }) {
       { ...body, id: group?.id },
       {
         onSuccess: (saved) => {
-          toast.success(group ? 'Grupo guardado' : 'Grupo creado');
-          if (group) reset(toForm(saved));
-          else router.replace(`/admin/carta/adicionales/${saved.id}`);
+          if (group) {
+            toast.success('Grupo guardado');
+            reset(toForm(saved));
+          } else if (backTo) {
+            productDraft.addGroup(saved.id);
+            toast.success('Grupo creado y agregado al producto');
+            router.replace(backTo);
+          } else {
+            toast.success('Grupo creado');
+            router.replace(`/admin/carta/adicionales/${saved.id}`);
+          }
         },
         onError: (e) => toast.error(errorMessage(e)),
       },
@@ -82,9 +95,9 @@ function Form({ group }: { group: ModifierGroup | undefined }) {
   return (
     <form onSubmit={onSubmit} noValidate className="max-w-[660px] pb-20">
       <Button asChild variant="ghost" size="sm" className="mb-5">
-        <Link href="/admin/carta/adicionales">
+        <Link href={backTo ?? '/admin/carta/adicionales'}>
           <ArrowLeft aria-hidden />
-          Adicionales
+          {backTo ? 'Volver al producto' : 'Adicionales'}
         </Link>
       </Button>
       <h1 className="mb-5 text-2xl tracking-tight">{group ? group.name : 'Nuevo grupo'}</h1>
@@ -158,21 +171,23 @@ function Form({ group }: { group: ModifierGroup | undefined }) {
                 <FieldError message={errors.options?.[i]?.name?.message} />
               </div>
               <div>
-                <div className="relative">
-                  <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-mute">
-                    +$
-                  </span>
-                  <Input
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    step="0.01"
-                    className="pl-8"
-                    aria-label={`Recargo de la opción ${i + 1}`}
-                    aria-invalid={Boolean(errors.options?.[i]?.priceDelta)}
-                    {...register(`options.${i}.priceDelta`, { valueAsNumber: true })}
-                  />
-                </div>
+                <Controller
+                  control={control}
+                  name={`options.${i}.priceDelta`}
+                  render={({ field: f }) => (
+                    <MoneyInput
+                      prefix="+$"
+                      ref={f.ref}
+                      name={f.name}
+                      value={f.value}
+                      onChange={f.onChange}
+                      onBlur={f.onBlur}
+                      placeholder="0"
+                      aria-label={`Recargo de la opción ${i + 1}`}
+                      aria-invalid={Boolean(errors.options?.[i]?.priceDelta)}
+                    />
+                  )}
+                />
                 <FieldError message={errors.options?.[i]?.priceDelta?.message} />
               </div>
               <Controller
@@ -264,7 +279,7 @@ function Form({ group }: { group: ModifierGroup | undefined }) {
           {isDirty ? 'Cambios sin guardar' : group ? 'Sin cambios' : ''}
         </span>
         <Button asChild variant="ghost">
-          <Link href="/admin/carta/adicionales">Cancelar</Link>
+          <Link href={backTo ?? '/admin/carta/adicionales'}>Cancelar</Link>
         </Button>
         <Button type="submit" disabled={save.isPending}>
           {save.isPending && <Loader2 className="animate-spin" aria-hidden />}
