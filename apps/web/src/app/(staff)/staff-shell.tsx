@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   Loader2,
   LogOut,
+  Menu,
   type LucideIcon,
   QrCode,
   Receipt,
@@ -15,10 +16,12 @@ import {
   ToggleRight,
   UserRound,
   UtensilsCrossed,
+  X,
 } from 'lucide-react';
+import * as Dialog from '@radix-ui/react-dialog';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useLogout, useSession } from '@/lib/session';
 import { cn } from '@/lib/utils';
@@ -39,6 +42,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { data: user, isPending } = useSession();
   const logout = useLogout();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     if (!isPending && !user) {
@@ -56,66 +60,112 @@ export function StaffShell({ children }: { children: ReactNode }) {
 
   const allowed = canAccessRoute(user.role, pathname);
   const branch = user.branches[0];
-  const current = activeRoute(pathname)?.href;
+  const active = activeRoute(pathname);
+  const onLogout = () => logout.mutate(undefined, { onSettled: () => router.replace('/login') });
+
+  const nav = (onNavigate?: () => void) => (
+    <>
+      <div className="mb-3 px-2 pt-1">
+        <p className="text-sm font-semibold">
+          {branch ? `Sucursal ${branch.name}` : 'Sin sucursal'}
+        </p>
+        <p className="text-xs text-mute">{ROLE_LABEL[user.role]}</p>
+      </div>
+      <ul className="grid gap-0.5">
+        {navForRole(user.role).map((item) => {
+          const Icon = ICONS[item.href] ?? LayoutDashboard;
+          const isActive = item.href === active?.href;
+          return (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                onClick={onNavigate}
+                aria-current={isActive ? 'page' : undefined}
+                className={cn(
+                  'flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-[15px] font-medium text-mute transition-colors hover:bg-sunk hover:text-ink md:min-h-0 md:gap-2.5 md:px-2.5 md:text-sm',
+                  isActive && 'bg-sunk text-ink',
+                )}
+              >
+                <Icon className="size-[18px] shrink-0" aria-hidden />
+                {item.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="mt-auto border-t pt-3">
+        <Link
+          href="/cuenta"
+          onClick={onNavigate}
+          className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm hover:bg-sunk"
+        >
+          <UserRound className="size-[18px] shrink-0 text-mute" aria-hidden />
+          <span className="grid min-w-0">
+            <span className="truncate font-medium">{user.fullName}</span>
+            <span className="truncate text-xs text-mute">{user.email}</span>
+          </span>
+        </Link>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="mt-1 w-full justify-start"
+          disabled={logout.isPending}
+          onClick={onLogout}
+        >
+          <LogOut aria-hidden />
+          Salir
+        </Button>
+      </div>
+    </>
+  );
 
   return (
-    <div className="grid min-h-dvh grid-cols-1 md:grid-cols-[232px_minmax(0,1fr)]">
+    <div className="grid min-h-dvh grid-cols-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[232px_minmax(0,1fr)] md:grid-rows-1">
+      {/* Mobile: barra superior con el nombre de la sección y el menú en un panel lateral. */}
+      <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-panel/95 px-2 backdrop-blur md:hidden">
+        <Dialog.Root open={menuOpen} onOpenChange={setMenuOpen}>
+          <Dialog.Trigger asChild>
+            <Button variant="ghost" size="icon" aria-label="Abrir menú">
+              <Menu className="size-5" aria-hidden />
+            </Button>
+          </Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 data-[state=closed]:animate-[fade-out_140ms_ease-in] data-[state=open]:animate-[fade-in_180ms_ease-out]" />
+            <Dialog.Content
+              aria-describedby={undefined}
+              className="fixed inset-y-0 left-0 z-50 flex w-[min(300px,85vw)] flex-col overflow-y-auto bg-panel p-3 pb-[max(12px,env(safe-area-inset-bottom))] shadow-mise-lg focus:outline-none data-[state=open]:animate-[drawer-right_280ms_var(--ease-drawer)]"
+            >
+              <Dialog.Title className="sr-only">Secciones</Dialog.Title>
+              <Dialog.Close
+                className="absolute top-3 right-3 grid size-9 place-items-center rounded-sm text-mute hover:bg-sunk hover:text-ink"
+                aria-label="Cerrar menú"
+              >
+                <X className="size-[18px]" aria-hidden />
+              </Dialog.Close>
+              <nav aria-label="Secciones" className="flex grow flex-col">
+                {nav(() => setMenuOpen(false))}
+              </nav>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+        <div className="min-w-0">
+          <p className="truncate text-[15px] leading-tight font-semibold">
+            {active?.label ?? 'Panel'}
+          </p>
+          <p className="truncate text-xs text-mute">
+            {branch ? `Sucursal ${branch.name}` : ROLE_LABEL[user.role]}
+          </p>
+        </div>
+      </header>
+
       <nav
         aria-label="Secciones"
-        className="flex flex-col gap-1 border-b bg-panel p-3 md:border-r md:border-b-0"
+        className="sticky top-0 hidden h-dvh flex-col gap-1 border-r bg-panel p-3 md:flex"
       >
-        <div className="mb-3 px-2 pt-1">
-          <p className="text-sm font-semibold">
-            {branch ? `Sucursal ${branch.name}` : 'Sin sucursal'}
-          </p>
-          <p className="text-xs text-mute">{ROLE_LABEL[user.role]}</p>
-        </div>
-        <ul className="flex gap-1 overflow-x-auto md:flex-col">
-          {navForRole(user.role).map((item) => {
-            const Icon = ICONS[item.href] ?? LayoutDashboard;
-            const active = item.href === current;
-            return (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  aria-current={active ? 'page' : undefined}
-                  className={cn(
-                    'flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium text-mute transition-colors hover:bg-sunk hover:text-ink',
-                    active && 'bg-sunk text-ink',
-                  )}
-                >
-                  <Icon className="size-[18px]" aria-hidden />
-                  {item.label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-        <div className="mt-auto hidden border-t pt-3 md:block">
-          <Link
-            href="/cuenta"
-            className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm hover:bg-sunk"
-          >
-            <UserRound className="size-[18px] text-mute" aria-hidden />
-            <span className="grid">
-              <span className="truncate font-medium">{user.fullName}</span>
-              <span className="truncate text-xs text-mute">{user.email}</span>
-            </span>
-          </Link>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="mt-1 w-full justify-start"
-            disabled={logout.isPending}
-            onClick={() => logout.mutate(undefined, { onSettled: () => router.replace('/login') })}
-          >
-            <LogOut aria-hidden />
-            Salir
-          </Button>
-        </div>
+        {nav()}
       </nav>
 
-      <main className="p-5 sm:p-8">
+      <main className="min-w-0 px-4 pt-5 pb-10 sm:p-8">
         {allowed ? (
           children
         ) : (

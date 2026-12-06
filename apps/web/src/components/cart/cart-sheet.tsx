@@ -100,7 +100,7 @@ export function CartSheet({
                   </b>
                   {(l.variantName || l.modifierNames.length > 0) && (
                     <span className="block text-[13px] text-mute">
-                      {[l.variantName, ...l.modifierNames].filter(Boolean).join(' · ')}
+                      {[l.variantName, ...l.modifierNames].filter(Boolean).join(', ')}
                     </span>
                   )}
                   {l.notes && (

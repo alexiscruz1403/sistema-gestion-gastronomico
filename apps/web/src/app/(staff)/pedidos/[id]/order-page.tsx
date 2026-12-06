@@ -44,12 +44,11 @@ export function OrderPage({ id }: { id: string }) {
                   <b className="block text-sm">
                     {h.fromStatus
                       ? ORDER_STATUS_LABEL[h.toStatus]
-                      : `Creado · ${ORDER_STATUS_LABEL[h.toStatus]}`}
+                      : `Creado como ${ORDER_STATUS_LABEL[h.toStatus].toLowerCase()}`}
                   </b>
-                  <span className="block text-[13px] text-mute tabular-nums">
-                    {formatDateTime(h.createdAt)}
-                    {' · '}
-                    {h.changedBy?.fullName ?? 'Cliente'}
+                  <span className="flex gap-2.5 text-[13px] text-mute">
+                    <span className="tabular-nums">{formatDateTime(h.createdAt)}</span>
+                    <span>{h.changedBy?.fullName ?? 'Cliente'}</span>
                   </span>
                   {h.note && <span className="block text-[13px] text-mute italic">{h.note}</span>}
                 </li>

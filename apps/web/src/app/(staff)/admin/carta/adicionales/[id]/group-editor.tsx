@@ -115,8 +115,8 @@ function Form({ group, forProduct }: { group: ModifierGroup | undefined; forProd
             <FieldError message={errors.name.message} />
           ) : (
             <p className="mt-1.5 text-[12.5px] text-mute">
-              Así lo ve el cliente: &quot;{values.name || 'Extras'} ·{' '}
-              {modifierRuleLabel(min, Math.max(max, 1)).toLowerCase()}&quot;.
+              Así lo ve el cliente: &quot;{values.name || 'Extras'} (
+              {modifierRuleLabel(min, Math.max(max, 1)).toLowerCase()})&quot;.
             </p>
           )}
         </div>
@@ -153,7 +153,10 @@ function Form({ group, forProduct }: { group: ModifierGroup | undefined; forProd
 
         <div className="mt-2 flex items-center justify-between">
           <h2 className="text-sm font-semibold">Opciones</h2>
-          <span className="text-xs text-mute">Recargo · disponible</span>
+          <span className="flex gap-6 text-xs text-mute">
+            <span>Recargo</span>
+            <span>Disponible</span>
+          </span>
         </div>
         <ul className="grid gap-2">
           {options.fields.map((field, i) => (

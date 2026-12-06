@@ -7,7 +7,14 @@ import {
   customerNameSchema,
   customerPhoneSchema,
 } from '@gastro/shared';
-import { ArrowLeft, CircleAlert, ShoppingBag, Store, UtensilsCrossed } from 'lucide-react';
+import {
+  ArrowLeft,
+  CircleAlert,
+  LoaderCircle,
+  ShoppingBag,
+  Store,
+  UtensilsCrossed,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
@@ -48,6 +55,8 @@ function Checkout({ menu }: { menu: PublicMenu }) {
   const place = usePlaceOrder();
   /** Líneas que el servidor rechazó (sin stock, cambió la carta): se muestran tachadas. */
   const [rejected, setRejected] = useState<Set<string>>(new Set());
+  /** Pedido ya creado: el carrito se vacía, pero mostramos la transición y no "pedido vacío". */
+  const [placed, setPlaced] = useState(false);
 
   const products = useMemo(
     () => new Map(menu.categories.flatMap((c) => c.products.map((p) => [p.id, p] as const))),
@@ -92,8 +101,9 @@ function Checkout({ menu }: { menu: PublicMenu }) {
       },
       {
         onSuccess: (order) => {
-          clear(branchId);
+          setPlaced(true);
           router.replace(`/pedido/${order.trackingToken}`);
+          clear(branchId);
         },
         onError: (error) => {
           const issues = error instanceof ApiRequestError ? error.body.details : undefined;
@@ -123,12 +133,18 @@ function Checkout({ menu }: { menu: PublicMenu }) {
         <div className="min-w-0">
           <h1 className="text-xl leading-tight">Confirmar pedido</h1>
           <p className="truncate text-[13px] text-mute">
-            {menu.restaurant.name} · {menu.branch.name}
+            {menu.restaurant.name}, {menu.branch.name}
           </p>
         </div>
       </header>
 
-      {lines.length === 0 ? (
+      {placed ? (
+        <div role="status" className="grid place-items-center px-6 py-20 text-center text-mute">
+          <LoaderCircle className="mb-2 size-6 animate-spin text-acc" aria-hidden />
+          <p className="font-semibold text-ink">¡Pedido enviado!</p>
+          <p className="mt-1 text-sm">Abriendo el seguimiento…</p>
+        </div>
+      ) : lines.length === 0 ? (
         <div className="grid place-items-center px-6 py-20 text-center text-mute">
           <ShoppingBag className="mb-2 size-6" aria-hidden />
           <p>Tu pedido está vacío.</p>
@@ -238,7 +254,7 @@ function Checkout({ menu }: { menu: PublicMenu }) {
                     </span>
                     {(l.variantName || l.modifierNames.length > 0) && (
                       <span className="block text-[13px] text-mute">
-                        {[l.variantName, ...l.modifierNames].filter(Boolean).join(' · ')}
+                        {[l.variantName, ...l.modifierNames].filter(Boolean).join(', ')}
                       </span>
                     )}
                   </span>

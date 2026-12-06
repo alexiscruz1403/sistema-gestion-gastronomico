@@ -86,9 +86,9 @@ describe('esquemas del catálogo', () => {
   });
 
   it('regla del grupo en palabras', () => {
-    expect(modifierRuleLabel(1, 1)).toBe('Obligatorio · elegí 1');
-    expect(modifierRuleLabel(0, 3)).toBe('Opcional · hasta 3');
-    expect(modifierRuleLabel(2, 2)).toBe('Obligatorio · elegí 2');
+    expect(modifierRuleLabel(1, 1)).toBe('Obligatorio, elegí 1');
+    expect(modifierRuleLabel(0, 3)).toBe('Opcional, hasta 3');
+    expect(modifierRuleLabel(2, 2)).toBe('Obligatorio, elegí 2');
   });
 
   it('subida: solo imágenes de hasta 5 MB', () => {

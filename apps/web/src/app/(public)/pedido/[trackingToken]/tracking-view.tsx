@@ -65,7 +65,7 @@ export function TrackingView({ token }: { token: string }) {
       <header className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[13px] text-mute">
-            {order.restaurant.name} · {order.branch.name}
+            {order.restaurant.name}, {order.branch.name}
           </p>
           <h1 className="mt-1 text-[56px] leading-none font-bold tracking-tight">
             #{order.orderNumber}
@@ -180,7 +180,8 @@ export function TrackingView({ token }: { token: string }) {
 
       <details className="mt-6 rounded-xl bg-sunk px-4 py-3">
         <summary className="cursor-pointer font-semibold">
-          Ver detalle · {formatMoney(order.total)}
+          Ver detalle
+          <span className="float-right tabular-nums">{formatMoney(order.total)}</span>
         </summary>
         <ul className="mt-2">
           {order.items.map((item, i) => (
@@ -192,7 +193,7 @@ export function TrackingView({ token }: { token: string }) {
                   <span className="block text-[13px] text-mute">
                     {[item.variantName, ...item.modifiers.map((m) => m.name)]
                       .filter(Boolean)
-                      .join(' · ')}
+                      .join(', ')}
                   </span>
                 )}
                 {item.notes && (
