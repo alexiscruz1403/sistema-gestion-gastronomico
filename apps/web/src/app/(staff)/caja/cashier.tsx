@@ -125,7 +125,9 @@ export function Cashier() {
               aria-label="Entregar por código"
             >
               <QrCode aria-hidden />
-              Entregar<span className="hidden sm:inline"> por código</span>
+              <span>
+                Entregar<span className="hidden sm:inline"> por código</span>
+              </span>
             </Button>
             {pickupOpen && (
               <PickupDialog branchId={branch.id} onDone={() => setPickupOpen(false)} />
@@ -135,7 +137,9 @@ export function Cashier() {
         <Button className={cn(!branch && 'ml-auto')} asChild>
           <Link href="/caja/nuevo" aria-label="Nuevo pedido">
             <Plus aria-hidden />
-            Nuevo<span className="hidden sm:inline"> pedido</span>
+            <span>
+              Nuevo<span className="hidden sm:inline"> pedido</span>
+            </span>
           </Link>
         </Button>
       </div>
