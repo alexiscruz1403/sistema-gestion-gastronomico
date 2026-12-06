@@ -66,12 +66,12 @@ interface RequestOptions {
   auth?: boolean;
 }
 
-/** fetch tipado: agrega el token, renueva la sesión ante un 401 y reintenta una vez. */
-export async function api<T>(
+/** fetch con el token: renueva la sesión ante un 401 y reintenta una vez. */
+async function send(
   path: string,
   { method = 'GET', body, auth = true }: RequestOptions = {},
-): Promise<T> {
-  const send = () =>
+): Promise<Response> {
+  const once = () =>
     fetch(`${API_BASE}${path}`, {
       method,
       credentials: 'include',
@@ -82,11 +82,22 @@ export async function api<T>(
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
 
-  let res = await send();
+  let res = await once();
   if (res.status === 401 && auth && (await refreshSession())) {
-    res = await send();
+    res = await once();
   }
   if (!res.ok) throw await parseError(res);
+  return res;
+}
+
+/** fetch tipado de JSON. */
+export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const res = await send(path, options);
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
+}
+
+/** Descarga binaria autenticada (por ejemplo, el QR de una mesa). */
+export async function apiBlob(path: string): Promise<Blob> {
+  return (await send(path)).blob();
 }
