@@ -1,0 +1,6 @@
+{
+	email {$ACME_EMAIL}
+}
+
+# Un archivo por proyecto (los copia el deploy de cada uno)
+import /etc/caddy/sites/*.caddy

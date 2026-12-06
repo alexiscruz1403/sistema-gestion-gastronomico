@@ -10,6 +10,8 @@ export const API_PREFIX = 'api/v1';
 export function setupApp(app: INestApplication): void {
   const config = app.get<ConfigService<Env, true>>(ConfigService);
   app.setGlobalPrefix(API_PREFIX);
+  // Detrás de Caddy: la IP real del visitante llega en X-Forwarded-For (rate limiting, logs)
+  app.getHttpAdapter().getInstance().set('trust proxy', 1);
   app.use(helmet());
   app.use(cookieParser());
   app.enableCors({

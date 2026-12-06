@@ -2,6 +2,11 @@
   "name": "@gastro/api",
   "version": "0.0.0",
   "private": true,
+  "files": [
+    "dist",
+    "prisma",
+    "prisma.config.ts"
+  ],
   "scripts": {
     "build": "prisma generate && nest build",
     "dev": "prisma generate && nest start --watch --preserveWatchOutput",

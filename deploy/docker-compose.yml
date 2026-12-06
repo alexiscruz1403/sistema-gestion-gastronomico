@@ -1,0 +1,44 @@
+# Proyecto gastronómico en la VPS. Requiere la infraestructura de deploy/infra (red "portfolio").
+# Entorno de la API en ${PORTFOLIO_DIR}/gastronomico/api.env (ver deploy/README.md).
+name: gastronomico
+
+x-api-env: &api-env
+  env_file: ${PORTFOLIO_DIR:?falta PORTFOLIO_DIR}/gastronomico/api.env
+
+services:
+  api:
+    build: { context: .., target: api }
+    image: gastronomico-api:latest
+    <<: *api-env
+    restart: unless-stopped
+    mem_limit: 512m
+    networks:
+      portfolio:
+        aliases: [gastronomico-api]
+
+  web:
+    build:
+      context: ..
+      target: web
+      args:
+        NEXT_PUBLIC_RESTAURANT_NAME: ${NEXT_PUBLIC_RESTAURANT_NAME:-Almacén Tano}
+    image: gastronomico-web:latest
+    restart: unless-stopped
+    mem_limit: 512m
+    depends_on: [api]
+    networks:
+      portfolio:
+        aliases: [gastronomico-web]
+
+  # docker compose run --rm migrate                         → prisma migrate deploy
+  # docker compose run --rm migrate pnpm exec prisma db seed → datos de demo
+  migrate:
+    build: { context: .., target: migrate }
+    image: gastronomico-migrate:latest
+    <<: *api-env
+    profiles: [tools]
+    networks: [portfolio]
+
+networks:
+  portfolio:
+    external: true

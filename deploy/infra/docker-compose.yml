@@ -1,25 +1,51 @@
-# PostgreSQL compartido por los 3 proyectos del portfolio (vive en la VPS, ej. ~/infra/).
-# Puerto publicado solo en localhost: nunca expuesto a internet.
-# La contraseña del superusuario va en ~/infra/.env (POSTGRES_PASSWORD=...), fuera de git.
-name: infra
+# Infraestructura compartida por los proyectos del portfolio en la VPS (proyecto Compose "portfolio").
+# - caddy: único reverse proxy (80/443), HTTPS automático (HTTP-01); el plugin de
+#   Cloudflare queda disponible para sitios que necesiten el challenge DNS (token opcional).
+#   Cada proyecto deja su bloque en ${PORTFOLIO_DIR}/infra/sites/<proyecto>.caddy.
+# - postgres: una base y un usuario por proyecto; puerto solo en localhost.
+# Variables en ${PORTFOLIO_DIR}/infra/.env (ver deploy/README.md).
+name: portfolio
 
 services:
+  caddy:
+    build: { context: ., dockerfile: caddy.Dockerfile }
+    image: portfolio-caddy:latest
+    container_name: portfolio-caddy
+    restart: unless-stopped
+    mem_limit: 256m
+    ports: ['80:80', '443:443', '443:443/udp']
+    environment:
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
+      ACME_EMAIL: ${ACME_EMAIL:?falta ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${PORTFOLIO_DIR:?falta PORTFOLIO_DIR}/infra/sites:/etc/caddy/sites:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [portfolio]
+
   postgres:
     image: postgres:17.6
     container_name: portfolio-postgres
     restart: unless-stopped
+    mem_limit: 1g
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Definí POSTGRES_PASSWORD en .env}
-    ports:
-      - '127.0.0.1:5432:5432'
-    volumes:
-      - pgdata:/var/lib/postgresql/data
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD}
+    ports: ['127.0.0.1:5432:5432']
+    volumes: [pg_data:/var/lib/postgresql/data]
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U postgres']
       interval: 10s
       timeout: 5s
       retries: 5
+    networks: [portfolio]
 
 volumes:
-  pgdata:
+  caddy_data:
+  caddy_config:
+  pg_data:
+
+networks:
+  portfolio:
+    name: portfolio
