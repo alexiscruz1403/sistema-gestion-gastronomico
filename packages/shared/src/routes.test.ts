@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROLES } from './enums';
-import { ROLE_HOME, canAccessRoute, isStaffPath, navForRole } from './routes';
+import { ROLE_HOME, activeRoute, canAccessRoute, isStaffPath, navForRole } from './routes';
 
 describe('rutas del panel por rol', () => {
   it('cada rol puede entrar a su pantalla de inicio', () => {
@@ -28,7 +28,18 @@ describe('rutas del panel por rol', () => {
     expect(isStaffPath('/login')).toBe(false);
   });
 
-  it('el menú de cocina solo muestra cocina y pedidos', () => {
-    expect(navForRole('COOK').map((r) => r.href)).toEqual(['/cocina', '/pedidos']);
+  it('el menú de cocina muestra cocina, pedidos y disponibilidad', () => {
+    expect(navForRole('COOK').map((r) => r.href)).toEqual([
+      '/cocina',
+      '/pedidos',
+      '/disponibilidad',
+    ]);
+  });
+
+  it('la sección activa es la más específica', () => {
+    expect(activeRoute('/admin/carta/productos')?.href).toBe('/admin/carta');
+    expect(activeRoute('/admin')?.href).toBe('/admin');
+    expect(canAccessRoute('CASHIER', '/admin/carta')).toBe(false);
+    expect(canAccessRoute('CASHIER', '/disponibilidad')).toBe(true);
   });
 });

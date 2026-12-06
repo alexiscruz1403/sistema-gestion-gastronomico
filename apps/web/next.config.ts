@@ -7,12 +7,18 @@ import type { NextConfig } from 'next';
  */
 const apiProxyTarget = process.env.API_PROXY_TARGET ?? 'http://localhost:4000';
 
+/** Dominio público del bucket de R2 (imágenes de la carta). Se fija al construir la imagen. */
+const assetsUrl = process.env.NEXT_PUBLIC_ASSETS_URL;
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Build autocontenido para la imagen de Docker (incluye los paquetes del monorepo que usa)
   output: 'standalone',
   outputFileTracingRoot: path.resolve(process.cwd(), '../..'),
   poweredByHeader: false,
+  images: {
+    remotePatterns: assetsUrl ? [new URL(`${assetsUrl.replace(/\/+$/, '')}/**`)] : [],
+  },
   async rewrites() {
     return [{ source: '/api/:path*', destination: `${apiProxyTarget}/api/:path*` }];
   },

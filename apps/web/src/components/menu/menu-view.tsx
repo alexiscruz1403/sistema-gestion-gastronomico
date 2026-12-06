@@ -1,0 +1,236 @@
+'use client';
+
+import { type MenuProduct, type PublicMenu, fromPriceCents } from '@gastro/shared';
+import { MapPin, UtensilsCrossed, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { toast } from 'sonner';
+import { CartSheet, priceLines } from '@/components/cart/cart-sheet';
+import { Button } from '@/components/ui/button';
+import { formatCents } from '@/lib/format';
+import { cn } from '@/lib/utils';
+import { type CartTable, cartTotals, selectCart, useCart } from '@/stores/cart-store';
+import { ProductSheet } from './product-sheet';
+import { Thumb } from './thumb';
+
+/** true recién después de hidratar: el carrito vive en localStorage y no existe en el servidor. */
+function useHydrated(): boolean {
+  return useSyncExternalStore(
+    (cb) => useCart.persist.onFinishHydration(cb),
+    () => useCart.persist.hasHydrated(),
+    () => false,
+  );
+}
+
+export function MenuView({ menu, table }: { menu: PublicMenu; table?: CartTable }) {
+  const branchId = menu.branch.id;
+  const hydrated = useHydrated();
+  const cart = useCart(selectCart(branchId));
+  const add = useCart((s) => s.add);
+  const setTable = useCart((s) => s.setTable);
+  const [open, setOpen] = useState<MenuProduct | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
+
+  // Abrir la carta desde el QR de una mesa asocia el carrito a esa mesa (RF-MNU-05).
+  useEffect(() => {
+    if (hydrated && table && cart.table?.qrToken !== table.qrToken) setTable(branchId, table);
+  }, [hydrated, table, cart.table?.qrToken, setTable, branchId]);
+
+  const products = useMemo(
+    () => new Map(menu.categories.flatMap((c) => c.products.map((p) => [p.id, p] as const))),
+    [menu],
+  );
+  const lines = useMemo(() => priceLines(cart.lines, products), [cart.lines, products]);
+  const totals = cartTotals(lines.filter((l) => l.ok));
+  const currentTable = hydrated ? cart.table : (table ?? null);
+
+  return (
+    <div className="mx-auto min-h-dvh max-w-[560px] bg-panel pb-28 sm:my-6 sm:min-h-0 sm:rounded-3xl sm:shadow-mise">
+      <header className="px-[18px] pt-5 pb-2">
+        <div className="flex items-center gap-2.5">
+          <span className="grid size-10 place-items-center rounded-xl bg-acc text-on-acc">
+            <UtensilsCrossed className="size-5" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <h1 className="truncate text-xl leading-tight">{menu.restaurant.name}</h1>
+            <p className="flex items-center gap-1 truncate text-[13px] text-mute">
+              <MapPin className="size-3.5 shrink-0" aria-hidden />
+              {menu.branch.name}
+              {menu.branch.address && ` · ${menu.branch.address}`}
+            </p>
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2 text-[13px]">
+          <span className="rounded-full bg-ok/12 px-2.5 py-1 font-semibold text-ok">Abierto</span>
+          {currentTable ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-sunk py-1 pr-1 pl-2.5 font-semibold">
+              Mesa {currentTable.label}
+              {!table && (
+                <button
+                  type="button"
+                  className="grid size-5 place-items-center rounded-full text-mute hover:bg-panel hover:text-ink"
+                  aria-label="Pedir para retirar en vez de a la mesa"
+                  onClick={() => setTable(branchId, null)}
+                >
+                  <X className="size-3.5" aria-hidden />
+                </button>
+              )}
+            </span>
+          ) : (
+            <span className="rounded-full bg-sunk px-2.5 py-1 font-semibold text-mute">
+              Para retirar
+            </span>
+          )}
+        </div>
+      </header>
+
+      {menu.categories.length === 0 ? (
+        <p className="px-[18px] py-16 text-center text-mute">
+          La carta todavía no tiene productos.
+        </p>
+      ) : (
+        <CategoryNav menu={menu} onPick={setOpen} />
+      )}
+
+      {hydrated && totals.count > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[560px] px-3 pb-[max(14px,env(safe-area-inset-bottom))]">
+          <Button
+            size="lg"
+            className="w-full justify-between shadow-[0_8px_24px_color-mix(in_srgb,var(--acc)_35%,transparent)]"
+            onClick={() => setCartOpen(true)}
+          >
+            <span className="flex items-center gap-2">
+              <span className="grid h-6 min-w-6 place-items-center rounded-full bg-white/22 px-1.5 text-[13px]">
+                {totals.count}
+              </span>
+              Ver pedido
+            </span>
+            <span>{formatCents(totals.subtotalCents)}</span>
+          </Button>
+        </div>
+      )}
+
+      <ProductSheet
+        product={open}
+        onClose={() => setOpen(null)}
+        onAdd={(line) => {
+          add(branchId, line);
+          toast.success(`${line.quantity > 1 ? `${line.quantity}× ` : ''}${line.name} al pedido`);
+        }}
+      />
+      <CartSheet
+        open={cartOpen}
+        onOpenChange={setCartOpen}
+        branchId={branchId}
+        lines={lines}
+        tableLabel={currentTable?.label ?? null}
+      />
+    </div>
+  );
+}
+
+/** Pestañas de categorías que siguen el scroll, y la lista de platos. */
+function CategoryNav({ menu, onPick }: { menu: PublicMenu; onPick: (p: MenuProduct) => void }) {
+  const [active, setActive] = useState(menu.categories[0]?.id);
+  const sections = useRef(new Map<string, HTMLElement>());
+  const tabs = useRef(new Map<string, HTMLButtonElement>());
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.filter((e) => e.isIntersecting);
+        const top = visible.sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+        if (top) setActive(top.target.id.replace('cat-', ''));
+      },
+      { rootMargin: '-64px 0px -60% 0px' },
+    );
+    sections.current.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [menu]);
+
+  useEffect(() => {
+    if (active) tabs.current.get(active)?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [active]);
+
+  return (
+    <>
+      <nav
+        aria-label="Categorías"
+        className="sticky top-0 z-20 flex gap-1 overflow-x-auto bg-panel/95 px-3.5 py-2 backdrop-blur [scrollbar-width:none]"
+      >
+        {menu.categories.map((c) => (
+          <button
+            key={c.id}
+            ref={(el) => {
+              if (el) tabs.current.set(c.id, el);
+            }}
+            type="button"
+            aria-current={active === c.id ? 'true' : undefined}
+            onClick={() =>
+              sections.current.get(c.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }
+            className={cn(
+              'flex-none rounded-full px-3 py-[7px] text-[13.5px] font-medium text-mute transition-colors duration-200',
+              active === c.id && 'bg-ink text-panel',
+            )}
+          >
+            {c.name}
+          </button>
+        ))}
+      </nav>
+      <div className="px-2">
+        {menu.categories.map((c) => (
+          <section
+            key={c.id}
+            id={`cat-${c.id}`}
+            ref={(el) => {
+              if (el) sections.current.set(c.id, el);
+            }}
+            className="scroll-mt-14"
+            aria-labelledby={`cat-h-${c.id}`}
+          >
+            <h2
+              id={`cat-h-${c.id}`}
+              className="px-2.5 pt-4 pb-1 text-[13px] font-semibold text-mute"
+            >
+              {c.name}
+            </h2>
+            {c.products.map((p) => (
+              <Dish key={p.id} product={p} onPick={() => onPick(p)} />
+            ))}
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Dish({ product: p, onPick }: { product: MenuProduct; onPick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onPick}
+      disabled={!p.isAvailable}
+      className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-2.5 py-3 text-left transition-[transform,background-color] duration-150 ease-out active:scale-[0.985] disabled:pointer-events-none disabled:opacity-50 [@media(hover:hover)]:hover:bg-sunk"
+    >
+      <span className="min-w-0">
+        <span className="block leading-tight font-semibold">{p.name}</span>
+        {p.description && (
+          <span className="mt-0.5 line-clamp-2 block text-[13px] leading-snug text-mute">
+            {p.description}
+          </span>
+        )}
+        <span className="mt-1.5 block font-semibold whitespace-nowrap">
+          {p.isAvailable ? (
+            <>
+              {p.variants.length > 1 && <span className="font-normal text-mute">desde </span>}
+              {formatCents(fromPriceCents(p))}
+            </>
+          ) : (
+            <span className="text-mute">No disponible</span>
+          )}
+        </span>
+      </span>
+      <Thumb name={p.name} imageUrl={p.imageUrl} size={84} className="rounded-xl" />
+    </button>
+  );
+}

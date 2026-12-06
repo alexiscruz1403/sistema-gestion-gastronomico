@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+/** Variable opcional: vacía cuenta como no definida (así un .env copiado del ejemplo arranca). */
+const optional = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((v) => (v === '' ? undefined : v), schema.optional());
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
@@ -8,6 +12,18 @@ const envSchema = z.object({
   JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().positive().default(900),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
   CORS_ORIGIN: z.string().default('http://localhost:3000'),
+  /** URL pública del front: los QR de las mesas apuntan a ${PUBLIC_WEB_URL}/m/{qrToken}. */
+  PUBLIC_WEB_URL: z.url().default('http://localhost:3000'),
+  // Cloudflare R2 (opcional en dev y CI: sin estas variables la subida de imágenes responde 503)
+  R2_ACCOUNT_ID: optional(z.string()),
+  R2_ACCESS_KEY_ID: optional(z.string()),
+  R2_SECRET_ACCESS_KEY: optional(z.string()),
+  R2_BUCKET: optional(z.string()),
+  R2_PUBLIC_URL: optional(z.url()),
+  R2_PREFIX: z
+    .string()
+    .regex(/^[a-z0-9-]+\/$/, 'R2_PREFIX debe terminar en "/" (ej. gastronomico/)')
+    .default('gastronomico/'),
   SWAGGER_ENABLED: z
     .enum(['true', 'false'])
     .default('true')

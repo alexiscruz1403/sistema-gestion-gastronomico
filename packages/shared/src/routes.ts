@@ -17,6 +17,8 @@ export interface StaffRoute {
 /** Secciones del panel del personal y quién puede verlas (SPEC §5.2). */
 export const STAFF_ROUTES: readonly StaffRoute[] = [
   { href: '/admin', label: 'Resumen', roles: [Role.ADMIN] },
+  { href: '/admin/carta', label: 'Carta', roles: [Role.ADMIN] },
+  { href: '/admin/mesas', label: 'Mesas', roles: [Role.ADMIN] },
   { href: '/caja', label: 'Caja', roles: [Role.ADMIN, Role.CASHIER] },
   { href: '/salon', label: 'Salón', roles: [Role.ADMIN, Role.WAITER, Role.CASHIER] },
   { href: '/cocina', label: 'Cocina', roles: [Role.ADMIN, Role.COOK] },
@@ -24,6 +26,11 @@ export const STAFF_ROUTES: readonly StaffRoute[] = [
     href: '/pedidos',
     label: 'Pedidos',
     roles: [Role.ADMIN, Role.WAITER, Role.CASHIER, Role.COOK],
+  },
+  {
+    href: '/disponibilidad',
+    label: 'Disponibilidad',
+    roles: [Role.ADMIN, Role.CASHIER, Role.COOK],
   },
 ];
 
@@ -43,8 +50,15 @@ export function isStaffPath(pathname: string): boolean {
 
 export function canAccessRoute(role: Role, pathname: string): boolean {
   if (ANY_STAFF_PREFIXES.some((p) => matches(pathname, p))) return true;
-  const route = STAFF_ROUTES.find((r) => matches(pathname, r.href));
+  const route = activeRoute(pathname);
   return route ? route.roles.includes(role) : false;
+}
+
+/** La sección más específica que contiene la ruta (/admin/carta gana sobre /admin). */
+export function activeRoute(pathname: string): StaffRoute | undefined {
+  return STAFF_ROUTES.filter((r) => matches(pathname, r.href)).sort(
+    (a, b) => b.href.length - a.href.length,
+  )[0];
 }
 
 export function navForRole(role: Role): StaffRoute[] {

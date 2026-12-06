@@ -35,10 +35,27 @@ bash deploy/deploy.sh           # infra + base del proyecto + build + migracione
 bash deploy/app.sh run --rm migrate pnpm exec prisma db seed   # demo, una vez
 ```
 
-El DNS de `gastronomico.localcito.online` apunta directo a la VPS (sin proxy de Cloudflare), así que Caddy
+El DNS de `gastronomico.alexis-cruz.website` apunta directo a la VPS (sin proxy de Cloudflare), así que Caddy
 obtiene el certificado por HTTP-01.
 
-Comprobar: `curl https://gastronomico.localcito.online/api/v1/health`.
+Comprobar: `curl https://gastronomico.alexis-cruz.website/api/v1/health`.
+
+## Imágenes de la carta (R2)
+
+Para subir fotos de productos, sumar a `~/portfolio/gastronomico/api.env`:
+
+```bash
+R2_ACCOUNT_ID=...
+R2_ACCESS_KEY_ID=...        # token con permiso de escritura solo sobre el bucket
+R2_SECRET_ACCESS_KEY=...
+R2_BUCKET=...
+R2_PUBLIC_URL=https://assets.ejemplo.com   # dominio público del bucket
+R2_PREFIX=gastronomico/
+```
+
+`deploy/app.sh` toma `R2_PUBLIC_URL` como `NEXT_PUBLIC_ASSETS_URL` al construir la web. El bucket necesita una
+regla de CORS que permita `PUT` (con `Content-Type`) desde `PUBLIC_WEB_URL`. Sin estas variables la carta funciona
+igual y el editor muestra que la subida no está configurada.
 
 ## Deploys siguientes (GitHub Actions)
 
@@ -47,7 +64,7 @@ y ejecuta `deploy/deploy.sh`. En el repo de GitHub, environment `production`:
 
 - **Secret** `VPS_SSH_KEY`: clave privada dedicada a Actions (su pública en `~/.ssh/authorized_keys` de `deploy`).
 - **Variables**: `VPS_HOST`, `VPS_USER=deploy`, `VPS_SSH_FINGERPRINT` (huella ECDSA del host),
-  `PUBLIC_URL=https://gastronomico.localcito.online` y `DEPLOY_ENABLED=true`.
+  `PUBLIC_URL=https://gastronomico.alexis-cruz.website` y `DEPLOY_ENABLED=true`.
 
 ## Backups
 
