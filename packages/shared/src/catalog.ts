@@ -20,7 +20,8 @@ const optionalText = (max: number) =>
     .trim()
     .max(max, `Como máximo ${max} caracteres.`)
     .nullish()
-    .transform((v) => (v ? v : null));
+    // Vacío = null; ausente sigue ausente (un PATCH no debe borrar lo que no manda).
+    .transform((v) => (v === undefined ? undefined : v || null));
 
 export const idsSchema = z.object({ ids: z.array(z.uuid()).min(1) });
 export type IdsInput = z.infer<typeof idsSchema>;
@@ -30,13 +31,15 @@ export type AvailabilityInput = z.infer<typeof availabilitySchema>;
 
 // ── Categorías ───────────────────────────────────────────────────────────
 
-export const categoryInputSchema = z.object({
+// Los esquemas de alta llevan defaults; los de edición (PATCH) no, para no pisar lo que no se manda.
+const categoryFields = z.object({
   name: name(80),
   description: optionalText(500),
-  isActive: z.boolean().default(true),
+  isActive: z.boolean(),
 });
+export const categoryInputSchema = categoryFields.extend({ isActive: z.boolean().default(true) });
 export type CategoryInput = z.input<typeof categoryInputSchema>;
-export const categoryUpdateSchema = categoryInputSchema.partial();
+export const categoryUpdateSchema = categoryFields.partial();
 export type CategoryUpdate = z.input<typeof categoryUpdateSchema>;
 
 export interface Category {
@@ -50,14 +53,17 @@ export interface Category {
 
 // ── Variantes ────────────────────────────────────────────────────────────
 
-export const variantInputSchema = z.object({
-  id: z.uuid().optional(),
+const variantFields = z.object({
   name: name(60),
   price: priceSchema,
+  isDefault: z.boolean(),
+});
+export const variantInputSchema = variantFields.extend({
+  id: z.uuid().optional(),
   isDefault: z.boolean().default(false),
 });
 export type VariantInput = z.input<typeof variantInputSchema>;
-export const variantUpdateSchema = variantInputSchema.omit({ id: true }).partial();
+export const variantUpdateSchema = variantFields.partial();
 export type VariantUpdate = z.input<typeof variantUpdateSchema>;
 
 export interface Variant {
@@ -94,23 +100,24 @@ const productFields = z.object({
   name: name(120),
   description: optionalText(500),
   basePrice: priceSchema,
-  imageUrl: z
-    .url()
-    .nullish()
-    .transform((v) => v ?? null),
+  imageUrl: z.url().nullish(),
   prepTimeMinutes: z
     .number({ error: 'Escribí los minutos.' })
     .int('Tiene que ser un número entero.')
     .min(0, 'No puede ser negativo.')
     .max(240, 'Como máximo 240 minutos.'),
-  isAvailable: z.boolean().default(true),
-  variants: z.array(variantInputSchema).max(20).default([]),
-  modifierGroupIds: z.array(z.uuid()).max(20).default([]),
+  isAvailable: z.boolean(),
+  variants: z.array(variantInputSchema).max(20),
+  modifierGroupIds: z.array(z.uuid()).max(20),
 });
 
-export const productInputSchema = productFields.superRefine((v, ctx) =>
-  checkVariants(v.variants, ctx),
-);
+export const productInputSchema = productFields
+  .extend({
+    isAvailable: z.boolean().default(true),
+    variants: z.array(variantInputSchema).max(20).default([]),
+    modifierGroupIds: z.array(z.uuid()).max(20).default([]),
+  })
+  .superRefine((v, ctx) => checkVariants(v.variants, ctx));
 export type ProductInput = z.input<typeof productInputSchema>;
 export type ProductInputParsed = z.output<typeof productInputSchema>;
 
@@ -118,6 +125,7 @@ export const productUpdateSchema = productFields
   .partial()
   .superRefine((v, ctx) => checkVariants(v.variants, ctx));
 export type ProductUpdate = z.input<typeof productUpdateSchema>;
+export type ProductUpdateParsed = z.output<typeof productUpdateSchema>;
 
 export const productQuerySchema = z.object({
   categoryId: z.uuid().optional(),
@@ -152,14 +160,18 @@ export interface Product extends Omit<
 
 // ── Grupos de adicionales ────────────────────────────────────────────────
 
-export const modifierOptionInputSchema = z.object({
-  id: z.uuid().optional(),
+const optionFields = z.object({
   name: name(80),
+  priceDelta: priceSchema,
+  isAvailable: z.boolean(),
+});
+export const modifierOptionInputSchema = optionFields.extend({
+  id: z.uuid().optional(),
   priceDelta: priceSchema.default(0),
   isAvailable: z.boolean().default(true),
 });
 export type ModifierOptionInput = z.input<typeof modifierOptionInputSchema>;
-export const modifierOptionUpdateSchema = modifierOptionInputSchema.omit({ id: true }).partial();
+export const modifierOptionUpdateSchema = optionFields.partial();
 export type ModifierOptionUpdate = z.input<typeof modifierOptionUpdateSchema>;
 
 const selectCount = z

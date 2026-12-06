@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  categoryUpdateSchema,
   modifierGroupInputSchema,
+  modifierOptionUpdateSchema,
+  productUpdateSchema,
   modifierRuleLabel,
   presignSchema,
   priceSchema,
@@ -72,6 +75,14 @@ describe('esquemas del catálogo', () => {
       modifierGroupInputSchema.safeParse({ name: 'X', minSelect: 3, maxSelect: 3, options: opts })
         .success,
     ).toBe(false);
+  });
+
+  it('los esquemas de edición no completan defaults', () => {
+    expect(productUpdateSchema.parse({ name: 'X' })).toEqual({ name: 'X' });
+    expect(categoryUpdateSchema.parse({ description: '' })).toEqual({ description: null });
+    expect(modifierOptionUpdateSchema.parse({ isAvailable: false })).toEqual({
+      isAvailable: false,
+    });
   });
 
   it('regla del grupo en palabras', () => {
