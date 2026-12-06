@@ -35,10 +35,10 @@ bash deploy/deploy.sh           # infra + base del proyecto + build + migracione
 bash deploy/app.sh run --rm migrate pnpm exec prisma db seed   # demo, una vez
 ```
 
-El DNS de `gastronomico.localcito.online` apunta directo a la VPS (sin proxy de Cloudflare), así que Caddy
+El DNS de `gastronomico.alexis-cruz.website` apunta directo a la VPS (sin proxy de Cloudflare), así que Caddy
 obtiene el certificado por HTTP-01.
 
-Comprobar: `curl https://gastronomico.localcito.online/api/v1/health`.
+Comprobar: `curl https://gastronomico.alexis-cruz.website/api/v1/health`.
 
 ## Deploys siguientes (GitHub Actions)
 
@@ -47,7 +47,7 @@ y ejecuta `deploy/deploy.sh`. En el repo de GitHub, environment `production`:
 
 - **Secret** `VPS_SSH_KEY`: clave privada dedicada a Actions (su pública en `~/.ssh/authorized_keys` de `deploy`).
 - **Variables**: `VPS_HOST`, `VPS_USER=deploy`, `VPS_SSH_FINGERPRINT` (huella ECDSA del host),
-  `PUBLIC_URL=https://gastronomico.localcito.online` y `DEPLOY_ENABLED=true`.
+  `PUBLIC_URL=https://gastronomico.alexis-cruz.website` y `DEPLOY_ENABLED=true`.
 
 ## Backups
 
