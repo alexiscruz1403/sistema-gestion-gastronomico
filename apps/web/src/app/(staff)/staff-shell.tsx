@@ -1,15 +1,18 @@
 'use client';
 
-import { ROLE_HOME, ROLE_LABEL, canAccessRoute, navForRole } from '@gastro/shared';
+import { ROLE_HOME, ROLE_LABEL, activeRoute, canAccessRoute, navForRole } from '@gastro/shared';
 import {
+  BookOpen,
   ChefHat,
   ClipboardList,
   LayoutDashboard,
   Loader2,
   LogOut,
   type LucideIcon,
+  QrCode,
   Receipt,
   ShieldX,
+  ToggleRight,
   UserRound,
   UtensilsCrossed,
 } from 'lucide-react';
@@ -26,6 +29,9 @@ const ICONS: Record<string, LucideIcon> = {
   '/salon': UtensilsCrossed,
   '/cocina': ChefHat,
   '/pedidos': ClipboardList,
+  '/admin/carta': BookOpen,
+  '/admin/mesas': QrCode,
+  '/disponibilidad': ToggleRight,
 };
 
 export function StaffShell({ children }: { children: ReactNode }) {
@@ -50,6 +56,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
 
   const allowed = canAccessRoute(user.role, pathname);
   const branch = user.branches[0];
+  const current = activeRoute(pathname)?.href;
 
   return (
     <div className="grid min-h-dvh grid-cols-1 md:grid-cols-[232px_minmax(0,1fr)]">
@@ -66,7 +73,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
         <ul className="flex gap-1 overflow-x-auto md:flex-col">
           {navForRole(user.role).map((item) => {
             const Icon = ICONS[item.href] ?? LayoutDashboard;
-            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const active = item.href === current;
             return (
               <li key={item.href}>
                 <Link

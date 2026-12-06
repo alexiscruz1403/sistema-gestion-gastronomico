@@ -1,0 +1,590 @@
+'use client';
+
+import { zodResolver } from '@hookform/resolvers/zod';
+import {
+  type ModifierGroup,
+  type Product,
+  type ProductInput,
+  type ProductInputParsed,
+  modifierRuleLabel,
+  productInputSchema,
+} from '@gastro/shared';
+import { ArrowLeft, Check, Loader2, Plus, Trash2, X } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useMemo, useState } from 'react';
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { toast } from 'sonner';
+import { Thumb } from '@/components/menu/thumb';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  SheetContent,
+} from '@/components/ui/dialog';
+import { FieldError } from '@/components/ui/field-error';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { ErrorBanner, Loading, errorMessage } from '@/components/ui/states';
+import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  useCategories,
+  useDeleteProduct,
+  useModifierGroups,
+  useProduct,
+  useSaveProduct,
+} from '@/lib/catalog';
+import { formatMoney } from '@/lib/format';
+import { deleteImage } from '@/lib/upload';
+import { cn } from '@/lib/utils';
+import { ImageField } from './image-field';
+
+type FormValues = ProductInput;
+
+function toForm(p: Product | undefined, defaultCategory: string): FormValues {
+  return {
+    categoryId: p?.categoryId ?? defaultCategory,
+    name: p?.name ?? '',
+    description: p?.description ?? '',
+    basePrice: p ? Number(p.basePrice) : (undefined as unknown as number),
+    imageUrl: p?.imageUrl ?? null,
+    prepTimeMinutes: p?.prepTimeMinutes ?? 10,
+    isAvailable: p?.isAvailable ?? true,
+    variants: (p?.variants ?? []).map((v) => ({
+      id: v.id,
+      name: v.name,
+      price: Number(v.price),
+      isDefault: v.isDefault,
+    })),
+    modifierGroupIds: p?.modifierGroupIds ?? [],
+  };
+}
+
+export function ProductEditor({ id }: { id: string | undefined }) {
+  const product = useProduct(id);
+  const categories = useCategories();
+  const groups = useModifierGroups();
+
+  if (product.isLoading || categories.isPending || groups.isPending) return <Loading />;
+  const error = product.error ?? categories.error ?? groups.error;
+  if (error) return <ErrorBanner error={error} />;
+  if (!categories.data || !groups.data) return <Loading />;
+
+  return (
+    <Form
+      key={product.data?.id ?? 'nuevo'}
+      product={product.data}
+      categories={categories.data.map((c) => ({ id: c.id, name: c.name }))}
+      groups={groups.data}
+    />
+  );
+}
+
+function Form({
+  product,
+  categories,
+  groups,
+}: {
+  product: Product | undefined;
+  categories: { id: string; name: string }[];
+  groups: ModifierGroup[];
+}) {
+  const router = useRouter();
+  const save = useSaveProduct();
+  const remove = useDeleteProduct();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [pickGroups, setPickGroups] = useState(false);
+  const defaults = useMemo(() => toForm(product, categories[0]?.id ?? ''), [product, categories]);
+
+  const {
+    register,
+    control,
+    handleSubmit,
+    setValue,
+    reset,
+    formState: { errors, isDirty, isSubmitted },
+  } = useForm<FormValues, unknown, ProductInputParsed>({
+    resolver: zodResolver(productInputSchema),
+    defaultValues: defaults,
+  });
+  const variants = useFieldArray({ control, name: 'variants', keyName: 'key' });
+  const values = useWatch({ control });
+  const hasVariants = variants.fields.length > 0;
+  const selectedGroups = (values.modifierGroupIds ?? []).flatMap((gid) => {
+    const g = groups.find((x) => x.id === gid);
+    return g ? [g] : [];
+  });
+
+  const onSubmit = handleSubmit((parsed) => {
+    const body = { ...parsed };
+    const def = body.variants.find((v) => v.isDefault);
+    if (def) body.basePrice = def.price;
+    const oldImage = product?.imageUrl;
+    save.mutate(
+      { ...body, id: product?.id },
+      {
+        onSuccess: (saved) => {
+          if (oldImage && oldImage !== saved.imageUrl) void deleteImage(oldImage);
+          if (product) {
+            toast.success('Producto guardado');
+            reset(toForm(saved, saved.categoryId));
+          } else {
+            toast.success('Producto creado. Ya podés agregarle una foto.');
+            router.replace(`/admin/carta/productos/${saved.id}`);
+          }
+        },
+        onError: (e) => toast.error(errorMessage(e)),
+      },
+    );
+  });
+
+  const errorCount = Object.keys(errors).length;
+  const previewPrice = hasVariants
+    ? (values.variants?.find((v) => v?.isDefault)?.price ?? 0)
+    : (values.basePrice ?? 0);
+
+  return (
+    <form onSubmit={onSubmit} noValidate className="pb-20">
+      <div className="mb-5 flex items-center gap-2">
+        <Button asChild variant="ghost" size="sm">
+          <Link href="/admin/carta/productos">
+            <ArrowLeft aria-hidden />
+            Productos
+          </Link>
+        </Button>
+      </div>
+      <h1 className="mb-5 text-2xl tracking-tight">{product ? product.name : 'Nuevo producto'}</h1>
+
+      {isSubmitted && errorCount > 0 && (
+        <div role="alert" className="mb-5 rounded-md bg-bad/10 px-3 py-2.5 text-sm text-bad">
+          Revisá {errorCount === 1 ? 'el campo marcado' : `los ${errorCount} campos marcados`} antes
+          de guardar.
+        </div>
+      )}
+
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="grid gap-4">
+          <div>
+            <Label htmlFor="p-name">Nombre</Label>
+            <Input
+              id="p-name"
+              placeholder="Ej. Milanesa napolitana"
+              aria-invalid={Boolean(errors.name)}
+              {...register('name')}
+            />
+            <FieldError message={errors.name?.message} />
+          </div>
+          <div>
+            <Label htmlFor="p-desc">
+              Descripción <span className="font-normal text-mute">(opcional)</span>
+            </Label>
+            <Textarea
+              id="p-desc"
+              rows={2}
+              placeholder="Qué lleva, en una línea"
+              {...register('description')}
+            />
+            <FieldError message={errors.description?.message} />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="p-cat">Categoría</Label>
+              <select
+                id="p-cat"
+                className="block min-h-10 w-full rounded-md bg-panel px-3 text-[14.5px] shadow-[inset_0_0_0_1px_var(--line2)] focus:outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--acc)]"
+                aria-invalid={Boolean(errors.categoryId)}
+                {...register('categoryId')}
+              >
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+              <FieldError message={errors.categoryId?.message} />
+            </div>
+            <div>
+              <Label htmlFor="p-prep">Tiempo de preparación</Label>
+              <div className="relative">
+                <Input
+                  id="p-prep"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  className="pr-12"
+                  aria-invalid={Boolean(errors.prepTimeMinutes)}
+                  {...register('prepTimeMinutes', { valueAsNumber: true })}
+                />
+                <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-mute">
+                  min
+                </span>
+              </div>
+              <FieldError message={errors.prepTimeMinutes?.message} />
+            </div>
+          </div>
+
+          <SectionTitle>Precio</SectionTitle>
+          <div
+            className="flex rounded-md bg-sunk p-0.5 text-sm sm:w-fit"
+            role="group"
+            aria-label="Tipo de precio"
+          >
+            {[
+              [false, 'Precio único'],
+              [true, 'Con variantes'],
+            ].map(([v, label]) => (
+              <button
+                key={String(v)}
+                type="button"
+                aria-pressed={hasVariants === v}
+                onClick={() => {
+                  if (v && !hasVariants) {
+                    variants.append({ name: '', price: values.basePrice ?? 0, isDefault: true });
+                  } else if (!v && hasVariants) {
+                    variants.remove();
+                  }
+                }}
+                className={cn(
+                  'grow rounded-[7px] px-3 py-1.5 font-medium text-mute transition-colors',
+                  hasVariants === v && 'bg-panel text-ink shadow-mise',
+                )}
+              >
+                {label as string}
+              </button>
+            ))}
+          </div>
+
+          {hasVariants ? (
+            <div>
+              <p className="mb-2 text-xs text-mute">
+                Una elección del cliente que define el precio, como el tamaño. Marcá la que viene
+                por defecto.
+              </p>
+              <ul className="grid gap-2">
+                {variants.fields.map((field, i) => (
+                  <li
+                    key={field.key}
+                    className="grid grid-cols-[20px_minmax(0,1fr)_130px_36px] items-start gap-2"
+                  >
+                    <Controller
+                      control={control}
+                      name={`variants.${i}.isDefault`}
+                      render={({ field: f }) => (
+                        <input
+                          type="radio"
+                          name="variant-default"
+                          className="mt-3 size-4 accent-[var(--acc)]"
+                          aria-label={`Por defecto: variante ${i + 1}`}
+                          checked={Boolean(f.value)}
+                          onChange={() =>
+                            variants.fields.forEach((_, j) =>
+                              setValue(`variants.${j}.isDefault`, j === i, { shouldDirty: true }),
+                            )
+                          }
+                        />
+                      )}
+                    />
+                    <div>
+                      <Input
+                        placeholder="Ej. Grande"
+                        aria-label={`Nombre de la variante ${i + 1}`}
+                        aria-invalid={Boolean(errors.variants?.[i]?.name)}
+                        {...register(`variants.${i}.name`)}
+                      />
+                      <FieldError message={errors.variants?.[i]?.name?.message} />
+                    </div>
+                    <div>
+                      <MoneyInput
+                        aria-label={`Precio de la variante ${i + 1}`}
+                        aria-invalid={Boolean(errors.variants?.[i]?.price)}
+                        {...register(`variants.${i}.price`, { valueAsNumber: true })}
+                      />
+                      <FieldError message={errors.variants?.[i]?.price?.message} />
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-9"
+                      aria-label={`Quitar variante ${i + 1}`}
+                      onClick={() => {
+                        const wasDefault = values.variants?.[i]?.isDefault;
+                        variants.remove(i);
+                        if (wasDefault && variants.fields.length > 1) {
+                          setValue('variants.0.isDefault', true, { shouldDirty: true });
+                        }
+                      }}
+                    >
+                      <Trash2 aria-hidden />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+              <FieldError message={errors.variants?.message ?? errors.variants?.root?.message} />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="mt-1"
+                onClick={() => variants.append({ name: '', price: 0, isDefault: false })}
+              >
+                <Plus aria-hidden />
+                Agregar variante
+              </Button>
+            </div>
+          ) : (
+            <div className="sm:max-w-[200px]">
+              <Label htmlFor="p-price">Precio</Label>
+              <MoneyInput
+                id="p-price"
+                aria-invalid={Boolean(errors.basePrice)}
+                {...register('basePrice', { valueAsNumber: true })}
+              />
+              <FieldError message={errors.basePrice?.message} />
+            </div>
+          )}
+
+          <SectionTitle
+            action={
+              <Button asChild variant="ghost" size="sm">
+                <Link href="/admin/carta/adicionales">Administrar grupos</Link>
+              </Button>
+            }
+          >
+            Adicionales
+          </SectionTitle>
+          {selectedGroups.length > 0 && (
+            <ul className="grid gap-2">
+              {selectedGroups.map((g) => (
+                <li
+                  key={g.id}
+                  className="rounded-lg px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--line2)]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span>
+                      <b className="font-semibold">{g.name}</b>{' '}
+                      <span className="text-sm text-mute">
+                        · {modifierRuleLabel(g.minSelect, g.maxSelect).toLowerCase()}
+                      </span>
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-8"
+                      aria-label={`Quitar ${g.name}`}
+                      onClick={() =>
+                        setValue(
+                          'modifierGroupIds',
+                          (values.modifierGroupIds ?? []).filter((x) => x !== g.id),
+                          { shouldDirty: true },
+                        )
+                      }
+                    >
+                      <X aria-hidden />
+                    </Button>
+                  </div>
+                  <p className="mt-1 text-[13px] text-mute">
+                    {g.options
+                      .map(
+                        (o) =>
+                          o.name + (Number(o.priceDelta) ? ` +${formatMoney(o.priceDelta)}` : ''),
+                      )
+                      .join(' · ')}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="w-fit"
+            onClick={() => setPickGroups(true)}
+          >
+            <Plus aria-hidden />
+            Agregar grupo de adicionales
+          </Button>
+
+          <SectionTitle>Disponibilidad</SectionTitle>
+          <Controller
+            control={control}
+            name="isAvailable"
+            render={({ field }) => (
+              <label className="flex items-center gap-3 text-sm">
+                <Switch checked={Boolean(field.value)} onCheckedChange={field.onChange} />
+                Disponible para pedir
+              </label>
+            )}
+          />
+          <p className="-mt-2 text-xs text-mute">
+            Apagalo cuando se acabe. Según la configuración, en la carta se ve deshabilitado u
+            oculto.
+          </p>
+        </div>
+
+        <aside className="grid gap-3 lg:sticky lg:top-6">
+          <SectionTitle>Imagen</SectionTitle>
+          <Controller
+            control={control}
+            name="imageUrl"
+            render={({ field }) => (
+              <ImageField productId={product?.id} value={field.value} onChange={field.onChange} />
+            )}
+          />
+          <SectionTitle>Así se ve en la carta</SectionTitle>
+          <div className="flex gap-3 rounded-2xl bg-panel p-3 shadow-mise">
+            <span className="min-w-0 grow">
+              <b className="block leading-tight font-semibold">
+                {values.name || 'Nombre del producto'}
+              </b>
+              <span className="mt-0.5 line-clamp-2 block text-[13px] text-mute">
+                {values.description || 'Descripción'}
+              </span>
+              <b className="mt-1.5 block text-sm">
+                {Number.isFinite(previewPrice) ? formatMoney(previewPrice ?? 0) : '$ 0'}
+              </b>
+            </span>
+            <Thumb name={values.name || '?'} imageUrl={values.imageUrl ?? null} size={64} />
+          </div>
+        </aside>
+      </div>
+
+      <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-end gap-2 border-t bg-panel px-5 py-3 md:left-[232px]">
+        {product && (
+          <Button
+            type="button"
+            variant="danger"
+            className="mr-auto"
+            onClick={() => setConfirmDelete(true)}
+          >
+            <Trash2 aria-hidden />
+            Eliminar
+          </Button>
+        )}
+        <span className="hidden text-sm text-mute sm:inline">
+          {isDirty ? 'Cambios sin guardar' : product ? 'Sin cambios' : ''}
+        </span>
+        <Button asChild variant="ghost">
+          <Link href="/admin/carta/productos">Cancelar</Link>
+        </Button>
+        <Button type="submit" disabled={save.isPending}>
+          {save.isPending && <Loader2 className="animate-spin" aria-hidden />}
+          {product ? 'Guardar' : 'Crear producto'}
+        </Button>
+      </div>
+
+      <Dialog open={pickGroups} onOpenChange={setPickGroups}>
+        <SheetContent
+          title="Agregar grupo"
+          description="Los grupos se comparten entre productos: si cambiás un precio en un grupo, cambia en todos."
+          footer={
+            <DialogClose asChild>
+              <Button className="w-full">
+                <Check aria-hidden />
+                Listo
+              </Button>
+            </DialogClose>
+          }
+        >
+          {groups.length === 0 ? (
+            <p className="text-sm text-mute">Todavía no hay grupos de adicionales.</p>
+          ) : (
+            <ul>
+              {groups.map((g) => {
+                const checked = (values.modifierGroupIds ?? []).includes(g.id);
+                return (
+                  <li key={g.id}>
+                    <label className="flex cursor-pointer items-start gap-3 border-b py-2.5">
+                      <input
+                        type="checkbox"
+                        className="mt-1 size-4 accent-[var(--acc)]"
+                        checked={checked}
+                        onChange={() =>
+                          setValue(
+                            'modifierGroupIds',
+                            checked
+                              ? (values.modifierGroupIds ?? []).filter((x) => x !== g.id)
+                              : [...(values.modifierGroupIds ?? []), g.id],
+                            { shouldDirty: true },
+                          )
+                        }
+                      />
+                      <span>
+                        <b className="font-semibold">{g.name}</b>
+                        <span className="block text-xs text-mute">
+                          {g.options.map((o) => o.name).join(', ')}
+                        </span>
+                      </span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <Button asChild variant="ghost" size="sm" className="mt-2">
+            <Link href="/admin/carta/adicionales/nuevo">
+              <Plus aria-hidden />
+              Crear grupo nuevo
+            </Link>
+          </Button>
+        </SheetContent>
+      </Dialog>
+
+      <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        {product && (
+          <DialogContent
+            role="alertdialog"
+            title={`¿Eliminar ${product.name}?`}
+            description="Deja de aparecer en la carta. Los pedidos viejos lo siguen mostrando con su nombre y precio de ese momento."
+          >
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button variant="ghost">Cancelar</Button>
+              </DialogClose>
+              <Button
+                className="bg-bad hover:bg-[color-mix(in_srgb,var(--bad)_88%,#000)]"
+                disabled={remove.isPending}
+                onClick={() =>
+                  remove.mutate(product.id, {
+                    onSuccess: () => {
+                      toast.success('Producto eliminado');
+                      router.replace('/admin/carta/productos');
+                    },
+                    onError: (e) => toast.error(errorMessage(e)),
+                  })
+                }
+              >
+                Eliminar
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
+    </form>
+  );
+}
+
+function SectionTitle({ children, action }: { children: string; action?: React.ReactNode }) {
+  return (
+    <div className="mt-2 flex items-center justify-between">
+      <h2 className="text-sm font-semibold">{children}</h2>
+      {action}
+    </div>
+  );
+}
+
+function MoneyInput(props: React.ComponentProps<'input'>) {
+  return (
+    <div className="relative">
+      <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-mute">
+        $
+      </span>
+      <Input type="number" inputMode="decimal" min={0} step="0.01" className="pl-7" {...props} />
+    </div>
+  );
+}
