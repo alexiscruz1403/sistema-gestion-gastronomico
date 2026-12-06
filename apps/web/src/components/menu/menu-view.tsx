@@ -2,28 +2,25 @@
 
 import { type MenuProduct, type PublicMenu, fromPriceCents } from '@gastro/shared';
 import { MapPin, UtensilsCrossed, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { CartSheet, priceLines } from '@/components/cart/cart-sheet';
 import { Button } from '@/components/ui/button';
 import { formatCents } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { type CartTable, cartTotals, selectCart, useCart } from '@/stores/cart-store';
+import {
+  type CartTable,
+  cartTotals,
+  selectCart,
+  useCart,
+  useCartHydrated,
+} from '@/stores/cart-store';
 import { ProductSheet } from './product-sheet';
 import { Thumb } from './thumb';
 
-/** true recién después de hidratar: el carrito vive en localStorage y no existe en el servidor. */
-function useHydrated(): boolean {
-  return useSyncExternalStore(
-    (cb) => useCart.persist.onFinishHydration(cb),
-    () => useCart.persist.hasHydrated(),
-    () => false,
-  );
-}
-
 export function MenuView({ menu, table }: { menu: PublicMenu; table?: CartTable }) {
   const branchId = menu.branch.id;
-  const hydrated = useHydrated();
+  const hydrated = useCartHydrated();
   const cart = useCart(selectCart(branchId));
   const add = useCart((s) => s.add);
   const setTable = useCart((s) => s.setTable);
@@ -123,6 +120,7 @@ export function MenuView({ menu, table }: { menu: PublicMenu; table?: CartTable 
         branchId={branchId}
         lines={lines}
         tableLabel={currentTable?.label ?? null}
+        checkoutHref={`/r/${menu.restaurant.slug}/${menu.branch.slug}/checkout`}
       />
     </div>
   );
