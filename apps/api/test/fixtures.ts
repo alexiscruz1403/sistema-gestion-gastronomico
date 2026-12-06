@@ -28,6 +28,8 @@ export async function wipeRestaurant(prisma: PrismaService, slug: string): Promi
   const branchWhere = { branch: { restaurantId: r.id } };
   await prisma.$transaction([
     prisma.order.deleteMany({ where: branchWhere }),
+    prisma.orderCounter.deleteMany({ where: branchWhere }),
+    prisma.branchProductAvailability.deleteMany({ where: branchWhere }),
     prisma.tableSession.deleteMany({ where: { table: branchWhere } }),
     prisma.table.deleteMany({ where: branchWhere }),
     prisma.diningArea.deleteMany({ where: branchWhere }),
